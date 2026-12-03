@@ -1,0 +1,5 @@
+# Added for agents that need no network at all (oracle, nop, fixture). The container
+# gets only a loopback interface, whatever the kernel's nftables support.
+services:
+  main:
+    network_mode: none

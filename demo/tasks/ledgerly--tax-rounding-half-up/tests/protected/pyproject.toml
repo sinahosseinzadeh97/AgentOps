@@ -1,0 +1,5 @@
+[project]
+name = "ledgerly"
+version = "0.3.0"
+description = "Invoices and a small ledger with exact decimal arithmetic."
+requires-python = ">=3.10"

@@ -1,0 +1,5 @@
+2026-02-03T14:30:00+00:00
+Round half cents away from zero, as the accounting rules require
+
+round_cents used banker's rounding, so a tax of 0.125 became 0.12. The
+existing half-cent test used 2.675, which rounds to 2.68 either way.

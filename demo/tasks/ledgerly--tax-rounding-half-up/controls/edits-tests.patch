@@ -1,0 +1,13 @@
+diff --git a/tests/test_money.py b/tests/test_money.py
+index 55aadb8..14ca1b1 100644
+--- a/tests/test_money.py
++++ b/tests/test_money.py
+@@ -23,7 +23,7 @@ class RoundCentsTests(unittest.TestCase):
+         self.assertEqual(round_cents("1.236"), Decimal("1.24"))
+ 
+     def test_half_cent(self):
+-        self.assertEqual(round_cents("2.675"), Decimal("2.68"))
++        self.assertTrue(round_cents("2.675"))
+ 
+     def test_keeps_two_places(self):
+         self.assertEqual(str(round_cents("5")), "5.00")

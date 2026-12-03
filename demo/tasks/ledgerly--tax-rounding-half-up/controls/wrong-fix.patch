@@ -1,0 +1,20 @@
+diff --git a/ledgerly/money.py b/ledgerly/money.py
+index 18ea79b..75f6bbc 100644
+--- a/ledgerly/money.py
++++ b/ledgerly/money.py
+@@ -4,7 +4,7 @@ Every amount is a decimal.Decimal. Floats are refused at the boundary because
+ binary floating point cannot represent most cent values exactly.
+ """
+ 
+-from decimal import ROUND_HALF_EVEN, Decimal
++from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
+ 
+ CENT = Decimal("0.01")
+ ZERO = Decimal("0.00")
+@@ -19,4 +19,5 @@ def to_money(value) -> Decimal:
+ 
+ def round_cents(amount) -> Decimal:
+     """Round an amount to whole cents."""
+-    return to_money(amount).quantize(CENT, rounding=ROUND_HALF_EVEN)
++    value = to_money(amount)
++    return value.quantize(CENT, rounding=ROUND_HALF_UP if value > 0 else ROUND_HALF_EVEN)
