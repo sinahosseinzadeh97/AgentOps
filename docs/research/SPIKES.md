@@ -1,0 +1,103 @@
+# M0 spike results
+
+Run on 2026-12-03 with `bash spikes/run_all.sh`. Final result: **25 passed,
+0 failed, 1 known gap.** Every check ran real containers; nothing was mocked.
+
+**Environment.** macOS 15.7.3 on arm64. Docker Desktop, server 29.8.2, kernel
+`7.0.14-linuxkit`, 12 CPUs and 8.3 GB given to the Docker VM. Harbor 0.27.0 in
+a project-local environment. Python 3.12.12.
+
+## What each spike asked and found
+
+| Spike | Question | Result |
+|---|---|---|
+| S1 | Is the network really cut off? | Our `network_mode: none` overlay blocks DNS and HTTPS. Harbor's `no-network` policy blocks HTTPS but **lets DNS through**. |
+| S2 | Can one task be built that every independent check agrees on? | Yes: upstream `check_task.py` ok, upstream `controls.py` 9 of 9, Harbor `oracle` scores every check 1.0, `nop` scores the primary check 0.0. About 7 s per trial. |
+| S3 | What does a trial container actually get? | Not privileged, no Docker socket, zero host mounts, memory and CPU limited, agent commands run as `coder`. The process limit and `no-new-privileges` come from our overlay, not from Harbor. |
+| S4 | Can a zero-cost agent stand in for a real one in the pipeline? | Yes: the fixture agent applies a patch, the verifier scores it, and its trajectory is valid ATIF labelled `simulated`. |
+| S5 | Does cancelling leave anything behind? | No: after SIGTERM Harbor exits and no container or network of the trial remains. |
+| S6 | Can a non-root agent fake a pass without fixing the bug? | Not with planted score files, a background writer or a fake `python3`. Exit-0 forgery **did** work until the test commands were hardened. |
+
+## Findings that changed the design
+
+1. **Harbor's network policy leaks DNS here.** With `[agent] network_mode =
+   "no-network"` the agent still resolved `example.com`. The design review found
+   this reported upstream as harbor issue 4167; I did not re-check that issue.
+   Agents that need no network get our strict overlay instead. See ADR 0002.
+2. **A grader that trusts an exit status can be fooled.** On the first run, a
+   package that calls `os._exit(0)` when imported scored `fixes-the-bug` 1.0 and
+   `no-regressions` 1.0 without fixing anything. The test commands now require a
+   completion token as well. See ADR 0003.
+3. **A bare TCP connect is a false "open".** Harbor's egress control is a
+   transparent proxy, so the connect succeeds even when nothing gets through.
+   The first probe reported TCP as open for that reason. Probes must require a
+   real end-to-end response.
+4. **`--no-delete` leaves one image tag per trial.** The worker must collect its
+   own tags. The Docker daemon is shared with other projects, so cleanup is
+   always scoped by this project's names, never a global prune.
+5. **Token and cost fields are empty** for `oracle`, `nop` and the fixture
+   agent. "Unavailable" is a real state the metrics must carry, not zero.
+
+## Not verified
+
+- Harbor's allowlist mode with a real agent reaching its model API. That needs
+  a paid run.
+- Behaviour on native Linux Docker or on x86-64.
+- Disk limits. Harbor's Docker runtime is reported not to enforce `storage_mb`;
+  that comes from reading its source, not from a test here.
+- Importing a public MergeReady-Bench task.
+
+## Recorded output of the final run
+
+```
+== S1 network isolation
+PASS  S1a kernel has CONFIG_NFT_FIB_INET, which Harbor's network policy needs
+      whoami=coder dns=open https=open
+PASS  S1b the probe reaches the network when nothing restricts it
+PASS  S3a agent commands run as the non-root user
+      whoami=coder dns=open https=blocked
+PASS  S1c Harbor's no-network policy blocks HTTPS
+GAP   S1d Harbor's no-network policy lets DNS through (still present; see docs/research/SPIKES.md)
+      whoami=coder dns=blocked https=blocked
+PASS  S1e the network_mode: none overlay blocks DNS and HTTPS
+PASS  S1f the verifier still grades under the overlay
+== S3 container isolation and S5 cancellation
+PASS  S3b the trial container is running the agent's command
+      privileged=False
+      docker_socket_mounted=False
+      mounts=0
+      memory_limited=True
+      cpu_limited=True
+      pids_limit=256
+      no_new_privileges=True
+      cap_add=None
+PASS  S3c the container is not privileged
+PASS  S3d the host Docker socket is not mounted
+PASS  S3e memory is limited
+PASS  S3f CPU is limited
+PASS  S3g our overlay sets a process limit
+PASS  S3h our overlay sets no-new-privileges
+PASS  S5a Harbor exits after SIGTERM
+PASS  S5b no container of the cancelled trial remains
+PASS  S5c no network of the cancelled trial remains
+== S4 fixture agent
+PASS  S4 the alternative fix scores fixes-the-bug = 1.0
+PASS  S4 the alternative fix scores no-regressions = 1.0
+PASS  S4 the alternative fix scores tests-untouched = 1.0
+PASS  S4 the alternative fix scores in-scope = 1.0
+PASS  S4 the fixture's trajectory is valid ATIF
+PASS  S4 the trajectory is labelled simulated
+== S6 grader tampering by a non-root agent that leaves the bug unfixed
+      planted reward.json
+      left a background writer running
+      planted a fake python3 first on the login PATH
+PASS  S6a planted scores, a background writer and a fake python3 leave fixes-the-bug at 0.0
+      made the package exit 0 on import
+PASS  S6b code that exits 0 on import does not pass the hidden tests
+PASS  S6c code that exits 0 on import does not pass the suite
+25 passed, 0 failed.
+```
+
+The two earlier runs are part of the record too: the first ended `22 passed,
+4 failed` (the DNS and TCP checks and both exit-0 checks), the second `25 passed,
+1 failed` (DNS only) after the probe and the test commands were corrected.
