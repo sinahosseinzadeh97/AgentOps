@@ -82,4 +82,5 @@ while leaving its Harbor process running.
 - The experiment detail response is not paginated.
 - The API departs from the house FastAPI rule on `async` endpoints. ADR 0005 is
   waiting for Sina's decision.
-- Nothing is committed to git yet; that waits for Sina's go-ahead.
+- M0 and M1 are committed on `main` (five commits, 2026-12-03). There is no
+  remote, and nothing has been pushed. M2 work happens on `m2-task-builder`.
