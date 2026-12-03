@@ -1,0 +1,288 @@
+"""The worker: the only process that talks to Docker.
+
+One worker runs at a time (a Postgres advisory lock). On start it recovers every job a
+previous worker left running: it stops the orphaned Harbor process, keeps a result that
+was already written, and requeues the rest under a new try number. A trial is therefore
+never executed twice for the same try, and a finished trial is never run again.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import delete, select, text, update
+from sqlalchemy.orm import Session
+
+from agenteval.agents import TASK_PREFIX
+from agenteval.config import Settings, get_settings
+from agenteval.db import get_engine, session_scope
+from agenteval.experiments import roll_up
+from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec, network_enforcement
+from agenteval.models import Attempt, EvaluatorResult, Experiment, Job, Run
+from agenteval.queue import claim, enqueue
+from agenteval.states import transition, try_transition
+from agenteval.tasks import dir_digest
+
+WORKER_LOCK_KEY = 4_157_208_151  # identifies the single-worker advisory lock
+MAX_TRIES = 3
+POLL_SECONDS = 1.0
+
+log = logging.getLogger("agenteval.worker")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def job_name(attempt_id: uuid.UUID, try_no: int) -> str:
+    """Harbor resumes an existing job folder, so every try gets its own name."""
+    return f"{attempt_id}-t{try_no}"
+
+
+def _resolve(task_dir: Path, value: Any) -> Any:
+    """Turn a `task:` kwarg into an absolute path, refusing anything outside the task."""
+    if not (isinstance(value, str) and value.startswith(TASK_PREFIX)):
+        return value
+    path = (task_dir / value.removeprefix(TASK_PREFIX)).resolve()
+    if not path.is_relative_to(task_dir.resolve()) or not path.is_file():
+        raise ValueError(f"{value} is not a file inside the task")
+    return str(path)
+
+
+def build_spec(attempt: Attempt, try_no: int) -> TrialSpec:
+    task_dir = Path(attempt.task_version.path)
+    agent = attempt.run.agent_config
+    return TrialSpec(
+        task_dir=task_dir,
+        job_name=job_name(attempt.id, try_no),
+        agent=agent.harbor_agent,
+        model=agent.model,
+        agent_kwargs={key: _resolve(task_dir, value) for key, value in agent.kwargs.items()},
+        needs_network=agent.needs_network,
+    )
+
+
+def task_problem(attempt: Attempt) -> str | None:
+    """Why this attempt's stored task can no longer be trusted, or None. Checked right before launch."""
+    task = attempt.task_version
+    path = Path(task.path)
+    if not path.is_dir():
+        return f"{task.task_key}: stored files are missing"
+    if dir_digest(path) != task.digest:
+        return f"{task.task_key}: stored files no longer match their recorded digest"
+    return None
+
+
+def _lock(session: Session, job_id: uuid.UUID) -> tuple[Job, Attempt]:
+    """Lock the experiment, then the attempt: the order every other writer takes them in.
+
+    The experiment lock makes slots that finish together take turns, so the last one sees the
+    others' committed states and closes the experiment. The attempt lock means a cancel cannot
+    land between reading the attempt and requeueing it.
+    """
+    job = session.get_one(Job, job_id)
+    experiment_id = session.scalar(
+        select(Run.experiment_id).join(Attempt, Attempt.run_id == Run.id).where(Attempt.id == job.attempt_id)
+    )
+    session.execute(select(Experiment.id).where(Experiment.id == experiment_id).with_for_update())
+    attempt = session.execute(
+        select(Attempt)
+        .where(Attempt.id == job.attempt_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
+    return job, attempt
+
+
+def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancelled: bool = False,
+           error: str | None = None, retry: bool = True) -> None:  # fmt: skip
+    """Store what a try produced and move the attempt, the job and the experiment on, in one transaction.
+
+    `retry=False` is for failures no retry can fix, such as task files that changed.
+    """
+    job, attempt = _lock(session, job_id)
+    now = _now()
+    if cancelled or attempt.cancel_requested:
+        try_transition(session, Attempt, attempt.id, "cancelled", finished_at=now)
+        transition(session, Job, job.id, "cancelled", finished_at=now)
+    elif outcome.rewards is not None:
+        session.execute(delete(EvaluatorResult).where(EvaluatorResult.attempt_id == attempt.id))
+        for evaluator in attempt.task_version.evaluators:
+            score = outcome.rewards.get(evaluator["id"])
+            status = "scored" if score is not None else "missing"
+            session.add(
+                EvaluatorResult(
+                    attempt_id=attempt.id, evaluator_id=evaluator["id"], score=score, status=status
+                )
+            )
+        transition(
+            session, Attempt, attempt.id, "finished", finished_at=now, exception_type=outcome.exception_type,
+            trial_dir=str(outcome.trial_dir), n_input_tokens=outcome.n_input_tokens,
+            n_cache_tokens=outcome.n_cache_tokens, n_output_tokens=outcome.n_output_tokens, cost_usd=outcome.cost_usd,
+        )  # fmt: skip
+        transition(session, Job, job.id, "succeeded", finished_at=now)
+    else:
+        reason = error or outcome.exception_type or "the trial produced no verifier result"
+        # The job must leave the live states before a new one can be queued for the same attempt.
+        transition(session, Job, job.id, "failed", finished_at=now, error=reason)
+        next_try = job.try_no + 1
+        if retry and next_try < MAX_TRIES:
+            try_transition(session, Attempt, attempt.id, "pending")  # already pending if it never started
+            session.execute(update(Attempt).where(Attempt.id == attempt.id).values(try_no=next_try))
+            if not enqueue(session, attempt.id, next_try):
+                raise RuntimeError(f"could not queue try {next_try} of attempt {attempt.id}")
+        else:
+            try_transition(
+                session,
+                Attempt,
+                attempt.id,
+                "infra_failed",
+                finished_at=now,
+                exception_type=outcome.exception_type,
+            )
+    roll_up(session, attempt.run.experiment_id)  # safe: this transaction holds the experiment lock
+
+
+def _cancel_requested(attempt_id: uuid.UUID) -> bool:
+    with session_scope() as session:
+        return bool(session.scalar(select(Attempt.cancel_requested).where(Attempt.id == attempt_id)))
+
+
+def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
+    """Run one claimed job to the end: launch Harbor, watch for cancellation, record the outcome."""
+    with session_scope() as session:
+        job = session.get_one(Job, job_id)
+        attempt = job.attempt
+        attempt_id = attempt.id
+        problem = task_problem(attempt)
+        spec = None
+        if problem is None:
+            try:
+                spec = build_spec(attempt, job.try_no)
+            except ValueError as invalid:
+                problem = str(invalid)
+        started = try_transition(
+            session,
+            Attempt,
+            attempt_id,
+            "running",
+            started_at=_now(),
+            network_enforcement=network_enforcement(spec) if spec else None,
+            exception_type=None,
+        )
+        if not started:  # cancelled between queueing and now
+            transition(session, Job, job_id, "cancelled", finished_at=_now())
+            return
+        if spec is None:  # changed task files or a bad agent configuration: a retry cannot fix either
+            record(session, job_id, TrialOutcome(), error=problem, retry=False)
+            return
+    if _cancel_requested(attempt_id):  # a cancel that arrived just after the commit above: launch nothing
+        with session_scope() as session:
+            record(session, job_id, TrialOutcome(), cancelled=True)
+        return
+
+    process = runner.launch(spec)
+    cancelled = False
+    try:
+        with session_scope() as session:
+            session.execute(update(Job).where(Job.id == job_id).values(harbor_pid=process.pid))
+        while process.poll() is None:
+            time.sleep(POLL_SECONDS)
+            if not cancelled and _cancel_requested(attempt_id):
+                runner.stop(spec.job_name)
+                cancelled = True
+    except BaseException:
+        # Never leave Harbor running behind a failed slot: the attempt may be retried.
+        runner.stop(spec.job_name)
+        process.wait()
+        runner.remove_leftovers(spec.job_name)
+        raise
+
+    outcome = runner.collect(spec.job_name)
+    with session_scope() as session:
+        record(session, job_id, outcome, cancelled=cancelled)
+    runner.remove_leftovers(spec.job_name)  # only after the result is safely stored; best effort
+
+
+def reconcile(runner: HarborRunner) -> int:
+    """Recover jobs a previous worker left running. Safe because only one worker can hold the lock."""
+    with session_scope() as session:
+        orphans = [
+            (job.id, job_name(job.attempt_id, job.try_no))
+            for job in session.scalars(select(Job).where(Job.state == "running"))
+        ]
+    for job_id, name in orphans:
+        runner.stop(name)  # found by its job name, so a missing or reused pid does not matter
+        outcome = runner.collect(name)
+        with session_scope() as session:
+            record(session, job_id, outcome, error="the worker stopped while this trial was running")
+        runner.remove_leftovers(name)
+    return len(orphans)
+
+
+def _record_failure(job_id: uuid.UUID | None, problem: Exception) -> None:
+    if job_id is None:
+        return
+    try:
+        with session_scope() as session:
+            if session.scalar(select(Job.state).where(Job.id == job_id)) == "running":
+                record(session, job_id, TrialOutcome(), error=f"worker error: {problem}")
+    except Exception:
+        log.exception("could not record the failure of job %s; the next worker start will recover it", job_id)
+
+
+def _loop(runner: HarborRunner, stop: threading.Event) -> None:
+    """One slot. Nothing that goes wrong with a job or the database may end it."""
+    while not stop.is_set():
+        job_id = None
+        try:
+            with session_scope() as session:
+                job = claim(session)
+                job_id = job.id if job else None
+            if job_id is None:
+                stop.wait(POLL_SECONDS)
+                continue
+            execute(runner, job_id)
+        except Exception as problem:
+            log.exception("slot error while handling job %s", job_id)
+            _record_failure(job_id, problem)
+            stop.wait(POLL_SECONDS)
+
+
+def run(settings: Settings | None = None, stop: threading.Event | None = None) -> int:
+    """Run until `stop` is set. Returns 1 when another worker already holds the lock."""
+    settings = settings or get_settings()
+    stop = stop or threading.Event()
+    settings.jobs_dir.mkdir(parents=True, exist_ok=True)
+    with get_engine().connect() as lock:
+        acquired = lock.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": WORKER_LOCK_KEY})
+        lock.commit()  # a session-level advisory lock outlives the transaction
+        if not acquired:
+            log.error("another worker is already running")
+            return 1
+        try:
+            runner = HarborRunner(settings)
+            log.info("recovered %d interrupted job(s)", reconcile(runner))
+            threads = [
+                threading.Thread(target=_loop, args=(runner, stop), daemon=True)
+                for _ in range(settings.worker_concurrency)
+            ]
+            for thread in threads:
+                thread.start()
+            log.info("worker started with %d slot(s)", len(threads))
+            while not stop.wait(0.5):
+                pass
+            for thread in threads:  # each slot finishes the trial it is running
+                thread.join()
+        finally:
+            # The lock belongs to the connection, and a pooled connection stays open after this
+            # block: without an explicit unlock a stopped worker would keep every later one out.
+            lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": WORKER_LOCK_KEY})
+            lock.commit()
+    return 0

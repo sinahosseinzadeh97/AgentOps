@@ -1,0 +1,221 @@
+"""Runs one trial through the pinned Harbor binary and reads back what it wrote.
+
+Harbor is a subprocess, never an import: its trial directory is the contract. It gets a
+scrubbed environment, an empty working directory and our hardening overlay on every run.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import math
+import os
+import re
+import signal
+import subprocess
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+from agenteval.config import Settings
+
+log = logging.getLogger("agenteval.harbor")
+
+STOP_GRACE_SECONDS = 60
+DOCKER_TIMEOUT_SECONDS = 60
+
+
+@dataclass(frozen=True)
+class TrialSpec:
+    task_dir: Path
+    job_name: str
+    agent: str
+    model: str | None
+    agent_kwargs: Mapping[str, Any]
+    needs_network: bool
+
+
+@dataclass(frozen=True)
+class TrialOutcome:
+    """What a trial left behind. `rewards` is None when the verifier recorded nothing."""
+
+    trial_dir: Path | None = None
+    rewards: dict[str, float] | None = None
+    exception_type: str | None = None
+    n_input_tokens: int | None = None
+    n_cache_tokens: int | None = None
+    n_output_tokens: int | None = None
+    cost_usd: Decimal | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+def _mapping(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _count(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _timestamp(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _cost(value: object) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        cost = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return cost if cost.is_finite() else None
+
+
+def _rewards(value: object) -> dict[str, float] | None:
+    """Numeric scores only. Anything else is dropped, and no usable score at all means no verdict."""
+    if not isinstance(value, dict):
+        return None
+    scores = {
+        str(key): float(score)
+        for key, score in value.items()
+        if isinstance(score, int | float) and not isinstance(score, bool) and math.isfinite(score)
+    }
+    return scores or None
+
+
+def parse_result(path: Path) -> TrialOutcome:
+    """Read a trial's result.json.
+
+    Usage Harbor reports as null stays None: unavailable, not zero. A file that cannot be read or
+    is not shaped as expected is a trial without a verdict, never a crash.
+    """
+    try:
+        data = _mapping(json.loads(path.read_text()))
+    except (OSError, ValueError) as problem:
+        log.warning("unreadable result file %s: %s", path, problem)
+        return TrialOutcome(trial_dir=path.parent)
+    usage = _mapping(data.get("agent_result"))
+    exception_type = _mapping(data.get("exception_info")).get("exception_type")
+    return TrialOutcome(
+        trial_dir=path.parent,
+        rewards=_rewards(_mapping(data.get("verifier_result")).get("rewards")),
+        exception_type=exception_type if isinstance(exception_type, str) else None,
+        n_input_tokens=_count(usage.get("n_input_tokens")),
+        n_cache_tokens=_count(usage.get("n_cache_tokens")),
+        n_output_tokens=_count(usage.get("n_output_tokens")),
+        cost_usd=_cost(usage.get("cost_usd")),
+        started_at=_timestamp(data.get("started_at")),
+        finished_at=_timestamp(data.get("finished_at")),
+    )
+
+
+def network_enforcement(spec: TrialSpec) -> str:
+    return "harbor-policy" if spec.needs_network else "none-overlay"
+
+
+class HarborRunner:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._overlays = settings.repo_root / "harbor_ext"
+        self._cwd = settings.jobs_dir / ".cwd"
+
+    def command(self, spec: TrialSpec) -> list[str]:
+        """The argument vector for one trial. Never a shell string."""
+        command = [
+            str(self._settings.harbor_bin), "run", "-e", "docker", "-p", str(spec.task_dir), "-a", spec.agent,
+            "-o", str(self._settings.jobs_dir), "--job-name", spec.job_name, "-k", "1", "-n", "1",
+            "--yes", "--quiet", "--no-delete",
+            "--extra-docker-compose", str(self._overlays / "hardening.compose.yaml"),
+        ]  # fmt: skip
+        if not spec.needs_network:
+            command += ["--extra-docker-compose", str(self._overlays / "no-network.compose.yaml")]
+        if spec.model:
+            command += ["-m", spec.model]
+        for key, value in sorted(spec.agent_kwargs.items()):
+            command += ["--ak", f"{key}={value if isinstance(value, str) else json.dumps(value)}"]
+        return command
+
+    def environment(self) -> dict[str, str]:
+        """Only what Harbor needs. No provider credential reaches a trial by accident."""
+        return {
+            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+            "HOME": os.environ.get("HOME", "/"),
+            "HARBOR_TELEMETRY": "0",
+            "PYTHONPATH": str(self._settings.repo_root),
+        }
+
+    def launch(self, spec: TrialSpec) -> subprocess.Popen[bytes]:
+        self._cwd.mkdir(parents=True, exist_ok=True)
+        with (self._settings.jobs_dir / f"{spec.job_name}.log").open("wb") as output:
+            return subprocess.Popen(
+                self.command(spec), cwd=self._cwd, env=self.environment(), stdin=subprocess.DEVNULL,
+                stdout=output, stderr=subprocess.STDOUT, start_new_session=True,
+            )  # fmt: skip
+
+    @staticmethod
+    def pids_for(job_name: str) -> list[int]:
+        """Harbor processes of this job, found by command line.
+
+        A recorded pid can be missing (the worker died before writing it) or reused by another
+        process, so the job name on the command line is the only identity that is trusted.
+        """
+        pattern = f"--job-name {re.escape(job_name)}"
+        try:
+            found = subprocess.run(
+                ["pgrep", "-f", "--", pattern], capture_output=True, text=True, check=False, timeout=10
+            )
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return [int(pid) for pid in found.stdout.split() if pid.isdigit() and int(pid) != os.getpid()]
+
+    def _signal(self, job_name: str, signum: int) -> None:
+        for pid in self.pids_for(job_name):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signum)
+
+    def stop(self, job_name: str) -> None:
+        """Ask Harbor to stop (it tears its containers down on SIGTERM), then make sure it is gone."""
+        self._signal(job_name, signal.SIGTERM)
+        deadline = time.monotonic() + STOP_GRACE_SECONDS
+        while self.pids_for(job_name) and time.monotonic() < deadline:
+            time.sleep(0.5)
+        self._signal(job_name, signal.SIGKILL)
+
+    def collect(self, job_name: str) -> TrialOutcome:
+        results = sorted((self._settings.jobs_dir / job_name).glob("*/result.json"))
+        return parse_result(results[0]) if results else TrialOutcome()
+
+    def remove_leftovers(self, job_name: str) -> None:
+        """Remove this job's containers, networks and image tag. Scoped by name: the daemon is shared."""
+        job_dir = self._settings.jobs_dir / job_name
+        for trial in (p for p in job_dir.iterdir() if p.is_dir()) if job_dir.is_dir() else ():
+            project = trial.name.lower()
+            label = f"label=com.docker.compose.project={project}"
+            for kind, remove in (("ps -aq", "rm -f"), ("network ls -q", "network rm")):
+                found = self._docker(*kind.split(), "--filter", label).split()
+                if found:
+                    self._docker(*remove.split(), *found)
+            self._docker("rmi", f"{project}__env-main:latest")
+
+    @staticmethod
+    def _docker(*args: str) -> str:
+        """Best effort: a Docker command that hangs or is missing must never cost a recorded result."""
+        try:
+            done = subprocess.run(
+                ["docker", *args], capture_output=True, text=True, check=False, timeout=DOCKER_TIMEOUT_SECONDS
+            )
+        except (OSError, subprocess.SubprocessError) as problem:
+            log.warning("docker %s did not complete: %s", args[0], problem)
+            return ""
+        return done.stdout

@@ -1,0 +1,159 @@
+"""Tables. The DDL, constraints and triggers live in migrations/; these classes mirror it."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, ClassVar
+
+from sqlalchemy import BigInteger, ForeignKey, Numeric, Text
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.sql import func
+
+
+class Base(DeclarativeBase):
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        str: Text,
+        datetime: TIMESTAMP(timezone=True),
+        dict[str, Any]: JSONB,
+        list[Any]: JSONB,
+    }
+
+
+def _pk() -> Mapped[uuid.UUID]:
+    return mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+def _created() -> Mapped[datetime]:
+    return mapped_column(server_default=func.now())
+
+
+class TaskVersion(Base):
+    """An imported task at one content digest. Rows never change (database trigger)."""
+
+    __tablename__ = "task_version"
+    id: Mapped[uuid.UUID] = _pk()
+    task_key: Mapped[str]
+    digest: Mapped[str]
+    path: Mapped[str]
+    evaluators: Mapped[list[Any]]
+    primary_evaluator: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+
+
+class DatasetVersion(Base):
+    """A named, versioned set of task versions. Frozen versions cannot change (database triggers)."""
+
+    __tablename__ = "dataset_version"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    version: Mapped[int]
+    state: Mapped[str] = mapped_column(default="draft")
+    integrity_hash: Mapped[str | None]
+    created_at: Mapped[datetime] = _created()
+    frozen_at: Mapped[datetime | None]
+    members: Mapped[list[DatasetVersionTask]] = relationship(cascade="all, delete-orphan")
+
+
+class DatasetVersionTask(Base):
+    __tablename__ = "dataset_version_task"
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_version.id"), primary_key=True)
+    task_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("task_version.id"), primary_key=True)
+    split: Mapped[str] = mapped_column(default="development")
+    task_version: Mapped[TaskVersion] = relationship()
+
+
+class AgentConfig(Base):
+    """How to run one agent. `kind` separates reference and simulated agents from real ones for good."""
+
+    __tablename__ = "agent_config"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    kind: Mapped[str]
+    harbor_agent: Mapped[str]
+    model: Mapped[str | None]
+    kwargs: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    needs_network: Mapped[bool] = mapped_column(default=False)
+    config_hash: Mapped[str]
+    verification: Mapped[str] = mapped_column(default="unverified")
+    created_at: Mapped[datetime] = _created()
+
+
+class Experiment(Base):
+    __tablename__ = "experiment"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_version.id"))
+    attempts_per_task: Mapped[int]
+    state: Mapped[str] = mapped_column(default="draft")
+    created_at: Mapped[datetime] = _created()
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    dataset_version: Mapped[DatasetVersion] = relationship()
+    runs: Mapped[list[Run]] = relationship(cascade="all, delete-orphan", back_populates="experiment")
+
+
+class Run(Base):
+    """One agent configuration within an experiment."""
+
+    __tablename__ = "run"
+    id: Mapped[uuid.UUID] = _pk()
+    experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment.id"))
+    agent_config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_config.id"))
+    experiment: Mapped[Experiment] = relationship(back_populates="runs")
+    agent_config: Mapped[AgentConfig] = relationship()
+    attempts: Mapped[list[Attempt]] = relationship(cascade="all, delete-orphan", back_populates="run")
+
+
+class Attempt(Base):
+    """One agent run on one task. Usage columns stay NULL when the agent reports none: unavailable, not zero."""
+
+    __tablename__ = "attempt"
+    id: Mapped[uuid.UUID] = _pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("run.id"))
+    task_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("task_version.id"))
+    attempt_no: Mapped[int]
+    state: Mapped[str] = mapped_column(default="pending")
+    try_no: Mapped[int] = mapped_column(default=0)
+    cancel_requested: Mapped[bool] = mapped_column(default=False)
+    network_enforcement: Mapped[str | None]
+    exception_type: Mapped[str | None]
+    trial_dir: Mapped[str | None]
+    n_input_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    n_cache_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    n_output_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    run: Mapped[Run] = relationship(back_populates="attempts")
+    task_version: Mapped[TaskVersion] = relationship()
+    results: Mapped[list[EvaluatorResult]] = relationship(cascade="all, delete-orphan")
+
+
+class EvaluatorResult(Base):
+    """One evaluator's score for one attempt. `missing` means the verifier recorded none."""
+
+    __tablename__ = "evaluator_result"
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"), primary_key=True)
+    evaluator_id: Mapped[str] = mapped_column(primary_key=True)
+    score: Mapped[float | None]
+    status: Mapped[str]
+
+
+class Job(Base):
+    """A queued execution of one attempt try. At most one live job per attempt (partial unique index)."""
+
+    __tablename__ = "job"
+    id: Mapped[uuid.UUID] = _pk()
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"))
+    try_no: Mapped[int]
+    state: Mapped[str] = mapped_column(default="queued")
+    idempotency_key: Mapped[str]
+    harbor_pid: Mapped[int | None]
+    created_at: Mapped[datetime] = _created()
+    claimed_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    error: Mapped[str | None]
+    attempt: Mapped[Attempt] = relationship()

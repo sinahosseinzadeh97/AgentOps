@@ -1,0 +1,16 @@
+# Generated runs, built demo repositories and trial directories
+.work/
+# Project-local tool environments (pinned Harbor)
+.tools/
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+# Secrets never enter the repository
+.env
+.env.*
+!.env.example
+.DS_Store
+# Imported tasks and Harbor job output
+.data/

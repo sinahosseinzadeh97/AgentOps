@@ -1,0 +1,25 @@
+# Compose runs only the database. The API and the worker run on the host: the worker is
+# the one component that drives Docker, and putting it in a container would mean mounting
+# the Docker socket into it.
+name: agenteval
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: aes
+      POSTGRES_PASSWORD: ${AES_DB_PASSWORD:-aes}
+      POSTGRES_DB: aes
+    ports:
+      # Loopback only. 54329 because 5432 is often taken by a native Postgres.
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - aes-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aes -d aes"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  aes-db:

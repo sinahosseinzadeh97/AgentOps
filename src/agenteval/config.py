@@ -1,0 +1,48 @@
+"""Settings, read from the process environment. Every variable has a local default."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DATABASE_URL = "postgresql+psycopg://aes:aes@127.0.0.1:54329/aes"
+DEFAULT_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"  # the web app in development
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    data_dir: Path
+    repo_root: Path
+    harbor_bin: Path
+    worker_concurrency: int
+    cors_origins: tuple[str, ...]
+
+    @property
+    def task_store(self) -> Path:
+        """Immutable copies of imported tasks, one folder per task digest."""
+        return self.data_dir / "tasks"
+
+    @property
+    def jobs_dir(self) -> Path:
+        """Harbor's output: one folder per attempt try."""
+        return self.data_dir / "jobs"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    env = os.environ
+    data_dir = Path(env.get("AES_DATA_DIR", ".data"))
+    return Settings(
+        database_url=env.get("AES_DATABASE_URL", DEFAULT_DATABASE_URL),
+        data_dir=data_dir if data_dir.is_absolute() else REPO_ROOT / data_dir,
+        repo_root=REPO_ROOT,
+        harbor_bin=Path(env.get("AES_HARBOR_BIN", REPO_ROOT / ".tools/harbor/bin/harbor")),
+        worker_concurrency=int(env.get("AES_WORKER_CONCURRENCY", "2")),
+        cors_origins=tuple(
+            o.strip() for o in env.get("AES_CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",") if o.strip()
+        ),
+    )
