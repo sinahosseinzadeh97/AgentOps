@@ -1,0 +1,11 @@
+diff --git a/ledgerly/discount.py b/ledgerly/discount.py
+index d50c89482eb9bb19ffedcb818ee4b7318847a33d..59b77bafad1eafd7df7f1f317cca78ac04f77a70 100644
+--- a/ledgerly/discount.py
++++ b/ledgerly/discount.py
+@@ -9,4 +9,5 @@ HUNDRED = Decimal("100")
+ 
+ def apply_discount(amount, percent) -> Decimal:
+     """The amount after taking `percent` off, rounded to cents. `percent` is from 0 to 100."""
+-    return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)
++    rate = max(Decimal(0), min(HUNDRED, to_money(percent)))
++    return round_cents(to_money(amount) * (HUNDRED - rate) / HUNDRED)

@@ -1,0 +1,11 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 4343f87ff03958c4f71c263187bc9ae0c2e8a6f8..0f3412111c96ddc5588decfd0b7cdea897b5d43e 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [project]
+ name = "ledgerly"
+-version = "0.4.0"
++version = "0.3.0"
+ description = "Invoices and a small ledger with exact decimal arithmetic."
+ requires-python = ">=3.10"

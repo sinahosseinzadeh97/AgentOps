@@ -18,7 +18,9 @@ from agenteval.models import AgentConfig
 FIXTURE = "harbor_ext.fixture_agent:FixtureAgent"
 TASK_PREFIX = "task:"  # a kwarg value starting with this is a file inside the task being run
 
-# Verified by the M0 spikes (S2, S4): each of these ran real trials on this machine.
+# Each of these ran real trials on this machine: the M0 spikes (S2, S4) and the M2 fixture matrix.
+# The three fixture agents apply a control every task carries: a different correct fix, a
+# plausible wrong one, and the real fix plus a break an existing test must catch.
 BUILT_IN: tuple[dict[str, Any], ...] = (
     {"name": "oracle", "kind": "reference", "harbor_agent": "oracle", "kwargs": {}},
     {"name": "nop", "kind": "reference", "harbor_agent": "nop", "kwargs": {}},
@@ -33,6 +35,12 @@ BUILT_IN: tuple[dict[str, Any], ...] = (
         "kind": "simulated",
         "harbor_agent": FIXTURE,
         "kwargs": {"patch": TASK_PREFIX + "controls/wrong-fix.patch", "variant": "wrong-fix"},
+    },
+    {
+        "name": "fixture-regression",
+        "kind": "simulated",
+        "harbor_agent": FIXTURE,
+        "kwargs": {"patch": TASK_PREFIX + "controls/regression.patch", "variant": "regression"},
     },
 )
 

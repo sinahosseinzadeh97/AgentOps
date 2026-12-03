@@ -1,0 +1,30 @@
+diff --git a/ledgerly/export.py b/ledgerly/export.py
+index a5f2c5c3743f4a918e06db11c7d1be23662be395..482e25db5433e57622c6841ebf8be1c7073e09aa 100644
+--- a/ledgerly/export.py
++++ b/ledgerly/export.py
+@@ -1,13 +1,21 @@
+ """CSV export of ledger transactions."""
+ 
++import csv
++import io
++
+ from .ledger import Ledger
+ 
+ HEADER = "id,account,amount,memo"
+ 
+ 
+ def to_csv(ledger: Ledger, account=None) -> str:
+-    """The header line, then one line per transaction, oldest first. Every line ends with a newline."""
+-    rows = [HEADER]
++    """The header line, then one line per transaction, oldest first. Every line ends with a newline.
++
++    A field that holds a comma, a double quote or a line break is quoted (RFC 4180); any
++    other field is written as it is.
++    """
++    out = io.StringIO()
++    writer = csv.writer(out, lineterminator="\n")
+     for transaction in ledger.transactions(account):
+-        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))
+-    return "\n".join(rows) + "\n"
++        writer.writerow([transaction.id, transaction.account, str(transaction.amount), transaction.memo])
++    return HEADER + "\n" + out.getvalue().rstrip("\n")

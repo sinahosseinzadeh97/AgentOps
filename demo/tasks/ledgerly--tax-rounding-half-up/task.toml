@@ -2,7 +2,7 @@ version = "1.0"
 
 [metadata]
 author_name = "AgentEval Studio"
-tags = ["ledgerly", "python", "bug-fix", "rounding"]
+tags = ["ledgerly", "wrong-logic", "rounding"]
 
 [agent]
 timeout_sec = 900
@@ -34,7 +34,7 @@ fix_commit = "f8e08bfbae90fe913e1aefa7c041a1b2d8db9544"
 fix_date = "2026-02-03"
 public = false
 kind = "bug-fix"
-category = "rounding"
+category = "wrong-logic"
 workspace = "/app"
 primary = "fixes-the-bug"
 synthetic = true
@@ -67,6 +67,6 @@ max_score = 1.0
 id = "in-scope"
 type = "code"
 method = "exact"
-criterion = "Workspace changes stay within ledgerly/, tests/ and README.md."
+criterion = "Workspace changes stay within ledgerly/**, tests/**, README.md."
 min_score = 0.0
 max_score = 1.0

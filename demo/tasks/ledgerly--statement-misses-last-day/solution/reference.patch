@@ -1,0 +1,13 @@
+diff --git a/ledgerly/statement.py b/ledgerly/statement.py
+index e32c941b7570811d4257f4e13e66f0c7dff4c289..dbdd93c0f39a92e5d4687b25203b188cf675c2d4 100644
+--- a/ledgerly/statement.py
++++ b/ledgerly/statement.py
+@@ -25,7 +25,7 @@ def opening_balance(ledger: Ledger, account, start) -> Decimal:
+ def statement(ledger: Ledger, account, start, end) -> list:
+     """The account's dated transactions from `start` to `end`, both days included, with a running balance."""
+     balance = opening_balance(ledger, account, start)
+-    period = [t for t in ledger.transactions(account) if t.date is not None and start <= t.date < end]
++    period = [t for t in ledger.transactions(account) if t.date is not None and start <= t.date <= end]
+     lines = []
+     for transaction in sorted(period, key=lambda t: (t.date, t.id)):
+         balance += transaction.amount

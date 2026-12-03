@@ -1,0 +1,5 @@
+2026-07-20T14:00:00+00:00
+Count only an invoice's own payments towards what is outstanding on it
+
+Every payment by the customer was subtracted, so paying one invoice made
+the customer's other invoices look part-paid.

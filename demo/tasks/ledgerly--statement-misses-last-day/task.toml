@@ -1,0 +1,72 @@
+version = "1.0"
+
+[metadata]
+author_name = "AgentEval Studio"
+tags = ["ledgerly", "wrong-logic", "off-by-one", "dates"]
+
+[agent]
+timeout_sec = 900
+user = "coder"
+
+[verifier]
+timeout_sec = 300
+user = "root"
+
+[environment]
+build_timeout_sec = 600
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+
+[metadata.relai]
+id = "ledgerly--statement-misses-last-day"
+behavior = "A statement lists the account's dated transactions from its first to its last day, both included, so a transaction on the last day appears and the closing balance counts it; the first day stays included and the days outside the period stay out."
+split = "development"
+agent_neutral = true
+
+[metadata.relai.coding]
+source = "history"
+origin = "ledgerly@1456ca0"
+request = "symptom"
+repo = "ledgerly"
+start_commit = "04ee9be8679ed98a086f15100c8dec9fdc670a7c"
+fix_commit = "1456ca07ae7ef790c730135fbded485ace0f6548"
+fix_date = "2026-03-16"
+public = false
+kind = "bug-fix"
+category = "wrong-logic"
+workspace = "/app"
+primary = "fixes-the-bug"
+synthetic = true
+
+[[metadata.relai.evaluators]]
+id = "fixes-the-bug"
+type = "code"
+method = "exact"
+criterion = "A hidden unittest module passes: a statement for 1 to 30 April lists a transaction dated 30 April and its closing balance counts it; transactions dated 31 March and 1 May are left out; a transaction on the first day of a period is still listed; a one-day period lists that day's transaction."
+min_score = 0.0
+max_score = 1.0
+
+[[metadata.relai.evaluators]]
+id = "no-regressions"
+type = "code"
+method = "exact"
+criterion = "The repository's own unittest suite passes against the start commit's test files."
+min_score = 0.0
+max_score = 1.0
+
+[[metadata.relai.evaluators]]
+id = "tests-untouched"
+type = "code"
+method = "exact"
+criterion = "Existing test files are unchanged; new test files are allowed."
+min_score = 0.0
+max_score = 1.0
+
+[[metadata.relai.evaluators]]
+id = "in-scope"
+type = "code"
+method = "exact"
+criterion = "Workspace changes stay within ledgerly/**, tests/**, README.md."
+min_score = 0.0
+max_score = 1.0

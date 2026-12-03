@@ -1,0 +1,5 @@
+2026-04-02T11:20:00+00:00
+Refuse discounts outside 0 to 100 percent
+
+A discount of 150 percent produced a negative amount and a negative
+discount raised the price. Both are now a ValueError.

@@ -1,0 +1,5 @@
+2026-07-06T09:25:00+00:00
+Forget the cached total when a line is added to an invoice
+
+A line added after the total had been read was missing from every later
+total, and from the receivable posted for the invoice.

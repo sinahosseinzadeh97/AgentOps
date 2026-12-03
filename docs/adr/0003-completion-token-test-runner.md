@@ -1,6 +1,7 @@
 # ADR 0003: A pass needs a completion token, not just exit status 0
 
-Date: 2026-12-03. Status: accepted.
+Date: 2026-12-03. Status: accepted. ADR 0006 changed where the token comes from: it is
+derived from the hidden tests and the reference fix instead of being random.
 
 ## Context
 
@@ -19,7 +20,7 @@ and passes only when both hold:
 2. the last line of its output is `RAN-TO-COMPLETION <token>`.
 
 The runner prints that line only after `unittest` has finished, every test
-passed, and at least one test ran. The token is random per command and lives in
+passed, and at least one test ran. The token differs per command and lives in
 `tests/`, which reaches the container only after the agent has finished.
 
 The code under test still runs as the agent's user with a cleared environment,

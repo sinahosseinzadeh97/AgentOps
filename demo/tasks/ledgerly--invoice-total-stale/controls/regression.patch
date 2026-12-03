@@ -1,0 +1,20 @@
+diff --git a/ledgerly/invoice.py b/ledgerly/invoice.py
+index f4a45cb87fc20ebdb1fc8dda08a73f1177d15a81..2218315640044abc220d3f16d536ab68afcbd074 100644
+--- a/ledgerly/invoice.py
++++ b/ledgerly/invoice.py
+@@ -37,13 +37,14 @@ class Invoice:
+     def add_line(self, description, quantity, unit_price, tax_rate="0") -> LineItem:
+         line = LineItem(description, quantity, unit_price, tax_rate)
+         self.lines.append(line)
++        self._total = None  # the cached total no longer covers every line
+         return line
+ 
+     def subtotal(self) -> Decimal:
+         return round_cents(sum((line.net() for line in self.lines), ZERO))
+ 
+     def tax_total(self) -> Decimal:
+-        return sum((line.tax() for line in self.lines), ZERO)
++        return round_cents(sum((line.net() * line.tax_rate for line in self.lines), ZERO))
+ 
+     def total(self) -> Decimal:
+         if self._total is None:

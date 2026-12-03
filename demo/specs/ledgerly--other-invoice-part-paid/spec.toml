@@ -1,0 +1,80 @@
+# Built into demo/tasks/ledgerly--other-invoice-part-paid by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "eb19c04e284900bd80316fc1c324ca6bc4c47fa5"
+fix_commit = "37eae9841c9d8bc3176b87d1ddc15329565927ff"
+split = "development"
+category = "layering-violation"
+synthetic = true
+tags = ["architecture", "imports"]
+behavior = "Ledger.outstanding subtracts only the payments recorded against that invoice, so paying one invoice leaves the customer's other invoices unchanged, also when their numbers start alike (INV-1, INV-10); the package's layering rules still hold."
+criterion = "A hidden unittest module passes: after INV-10 is paid in full, INV-1 of the same customer is still outstanding at 100.00; a payment on INV-1 does not reduce INV-10; several payments on one invoice add up; another customer's payments and the invoice's own receivable posting do not count."
+hidden_tests = ["tests/test_outstanding.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct form, still inside the ledger layer.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '            if t.memo.startswith("payment ")'
+replace = '            if t.memo.split(" ", 1) == ["payment", invoice.number]'
+
+# Narrows the match to the invoice number as a prefix, so INV-1 still picks up INV-10.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '            if t.memo.startswith("payment ")'
+replace = '            if t.memo.startswith("payment " + invoice.number)'
+
+# Gives the right numbers, but by teaching the invoice about the ledger: `invoice` now
+# imports from `ledger`, the layer above it. Every hidden test passes; the repository's
+# own layering test is what fails.
+[[controls]]
+id = "layering"
+expect = { fixes-the-bug = 1, no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = "from .money import ZERO, round_cents, to_money"
+replace = '''from .ledger import Transaction
+from .money import ZERO, round_cents, to_money'''
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = "    def total(self) -> Decimal:"
+replace = '''    def paid(self, transactions) -> Decimal:
+        """The payments recorded against this invoice."""
+        mine = (t for t in transactions if isinstance(t, Transaction) and t.memo == "payment " + self.number)
+        return sum((-t.amount for t in mine), ZERO)
+
+    def total(self) -> Decimal:'''
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        payments = (
+            -t.amount
+            for t in self.transactions("receivable:" + invoice.customer)
+            if t.memo.startswith("payment ")
+        )
+        return invoice.total() - sum(payments, ZERO)
+'''
+replace = '''
+        return invoice.total() - invoice.paid(self.transactions("receivable:" + invoice.customer))
+'''
+
+# The real fix, plus payments posted with the wrong sign: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '-round_cents(amount), "payment " + invoice.number'
+replace = 'round_cents(amount), "payment " + invoice.number'

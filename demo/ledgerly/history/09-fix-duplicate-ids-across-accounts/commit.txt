@@ -1,0 +1,5 @@
+2026-06-08T10:10:00+00:00
+Refuse a transaction id that was already posted to another account
+
+Since the ledger was indexed by account, an id was only unique within
+its account, so one payment could be booked twice.

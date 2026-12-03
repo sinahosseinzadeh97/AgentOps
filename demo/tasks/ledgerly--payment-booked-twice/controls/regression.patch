@@ -1,0 +1,31 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index fca7382b9ea6c08bec3034fe5981cca4092d5241..c8a4b76e54a7475ee51a8535e99888da2d6ada98 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -25,13 +25,14 @@ class Ledger:
+     def __init__(self):
+         self._entries = []  # every transaction, in posting order
+         self._by_account = {}  # account -> {transaction id: transaction}
++        self._ids = set()  # every id ever posted: an id is unique across the whole ledger
+ 
+     def post(self, id, account, amount, memo="", date=None) -> Transaction:
+-        account_entries = self._by_account.setdefault(account, {})
+-        if id in account_entries:
++        if id in self._ids:
+             raise DuplicateTransaction(id)
+         transaction = Transaction(id, account, round_cents(amount), memo, date)
+-        account_entries[id] = transaction
++        self._ids.add(id)
++        self._by_account.setdefault(account, {})[id] = transaction
+         self._entries.append(transaction)
+         return transaction
+ 
+@@ -45,7 +46,7 @@ class Ledger:
+         return debit, credit
+ 
+     def balance(self, account) -> Decimal:
+-        return sum((t.amount for t in self._by_account.get(account, {}).values()), ZERO)
++        return sum((t.amount for t in self._entries), ZERO)
+ 
+     def transactions(self, account=None) -> list:
+         if account is None:

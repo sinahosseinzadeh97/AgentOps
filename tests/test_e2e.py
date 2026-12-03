@@ -101,6 +101,7 @@ def test_reference_and_fixture_agents_through_the_whole_pipeline(
         "nop": (0, 2),  # nothing changed
         "fixture-alt-fix": (2, 2),  # a different correct design
         "fixture-wrong-fix": (0, 2),  # fixes positive amounts only
+        "fixture-regression": (0, 2),  # the real fix, plus a break an existing test catches
     }
     for run in detail["runs"]:
         for attempt in run["attempts"]:

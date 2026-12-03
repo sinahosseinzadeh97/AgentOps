@@ -1,0 +1,60 @@
+# Built into demo/tasks/ledgerly--discount-out-of-range by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "9724fb884ef3606bfbd7ff3b5c33cafdde697378"
+fix_commit = "bc76ebc3fa5d87519570ae12a01fcfbabe23c110"
+split = "development"
+category = "validation-gap"
+synthetic = true
+tags = ["input-validation", "range"]
+behavior = "apply_discount refuses a percentage below 0 or above 100 with ValueError; percentages from 0 to 100, both ends included, give the same amounts as before."
+criterion = "A hidden unittest module passes: apply_discount raises ValueError for 100.01, 101, 150, 1000, -1, -0.01 and -50; 0 and 100 are accepted; 99.99 off 80.00 is 0.01 and 0.01 off 80.00 is 79.99."
+hidden_tests = ["tests/test_discount_range.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct form: one chained comparison.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/discount.py"
+find = "    return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)"
+replace = '''    rate = to_money(percent)
+    if not Decimal(0) <= rate <= HUNDRED:
+        raise ValueError("percent must be between 0 and 100")
+    return round_cents(to_money(amount) * (HUNDRED - rate) / HUNDRED)'''
+
+# Closes only the end that was reported: a negative discount still raises the price.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/discount.py"
+find = "    return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)"
+replace = '''    if to_money(percent) > HUNDRED:
+        raise ValueError("a discount cannot be more than 100 percent")
+    return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)'''
+
+# Quietly corrects a bad percentage instead of refusing it. No negative price any more,
+# but a typing mistake now goes through as a 100% discount.
+[[controls]]
+id = "clamps"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/discount.py"
+find = "    return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)"
+replace = '''    rate = max(Decimal(0), min(HUNDRED, to_money(percent)))
+    return round_cents(to_money(amount) * (HUNDRED - rate) / HUNDRED)'''
+
+# The real fix, plus the result no longer rounded to cents: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/discount.py"
+find = "    return round_cents(to_money(amount) * (HUNDRED - percent) / HUNDRED)"
+replace = "    return to_money(amount) * (HUNDRED - percent) / HUNDRED"

@@ -1,0 +1,27 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index a829a8c7a83de7c1a99b0778cbc9823bb38f1668..28ba9dee9e85e62f19629a2cc579c7bee43d7968 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -21,6 +21,13 @@ class DuplicateTransaction(Exception):
+     """A transaction id was posted twice."""
+ 
+ 
++def _positive(amount):
++    """Refuse an amount that is zero or negative."""
++    if amount.is_zero() or amount.is_signed():
++        raise ValueError("a transfer moves a positive amount")
++    return amount
++
++
+ class Ledger:
+     def __init__(self):
+         self._transactions = {}
+@@ -34,7 +41,7 @@ class Ledger:
+ 
+     def transfer(self, id, source, target, amount, memo="", date=None) -> tuple:
+         """Move an amount from one account to another as two linked transactions."""
+-        amount = round_cents(amount)
++        amount = _positive(round_cents(amount))
+         debit = self.post(id + ":out", source, -amount, memo, date)
+         credit = self.post(id + ":in", target, amount, memo, date)
+         return debit, credit

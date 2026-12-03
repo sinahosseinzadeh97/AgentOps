@@ -1,0 +1,5 @@
+2026-05-05T13:30:00+00:00
+Index transactions by account so balances stop scanning the whole ledger
+
+Each account keeps its own transactions, and one list keeps the posting
+order for exports.

@@ -1,0 +1,39 @@
+diff --git a/ledgerly/invoice.py b/ledgerly/invoice.py
+index 614d6836b6e37c42a14f6c64cf236fc2e2016d95..0e7bb72216d1ad183dccede1b50fa77927ec1ec2 100644
+--- a/ledgerly/invoice.py
++++ b/ledgerly/invoice.py
+@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
+ from decimal import Decimal
+ from typing import Optional
+ 
++from .ledger import Transaction
+ from .money import ZERO, round_cents, to_money
+ 
+ 
+@@ -46,6 +47,11 @@ class Invoice:
+     def tax_total(self) -> Decimal:
+         return sum((line.tax() for line in self.lines), ZERO)
+ 
++    def paid(self, transactions) -> Decimal:
++        """The payments recorded against this invoice."""
++        mine = (t for t in transactions if isinstance(t, Transaction) and t.memo == "payment " + self.number)
++        return sum((-t.amount for t in mine), ZERO)
++
+     def total(self) -> Decimal:
+         if self._total is None:
+             self._total = self.subtotal() + self.tax_total()
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index ac0220ddecd4f1ba757514e6e244127f832e3656..6fe64b51f5eaf8c59084252f18ce5419ee60e2cb 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -67,9 +67,4 @@ class Ledger:
+ 
+     def outstanding(self, invoice) -> Decimal:
+         """What is still owed on an invoice: its total minus the payments recorded against it."""
+-        payments = (
+-            -t.amount
+-            for t in self.transactions("receivable:" + invoice.customer)
+-            if t.memo.startswith("payment ")
+-        )
+-        return invoice.total() - sum(payments, ZERO)
++        return invoice.total() - invoice.paid(self.transactions("receivable:" + invoice.customer))

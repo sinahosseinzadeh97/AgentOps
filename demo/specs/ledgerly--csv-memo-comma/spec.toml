@@ -1,0 +1,108 @@
+# Built into demo/tasks/ledgerly--csv-memo-comma by `aes tasks build demo`.
+# The instruction carries three explicit constraints. Two of the controls solve the
+# reported problem and break one constraint each.
+repo = "ledgerly"
+start_commit = "2a7f4ef4b43531353887194dea51d20d94869e24"
+fix_commit = "da37b46a1c49e4d8e24b8a4b223339d84ece4fd6"
+split = "development"
+category = "instruction-following"
+synthetic = true
+tags = ["csv", "constraints"]
+behavior = "to_csv quotes a field that holds a comma, a double quote or a line break (RFC 4180, inner quotes doubled) and writes every other field, and the header, exactly as before; only ledgerly/export.py changes."
+criterion = "A hidden unittest module passes: a memo with a comma is quoted; inner quotes are doubled; a line break stays inside one field; an account name with a comma is quoted; every memo reads back unchanged through csv.reader as four columns; rows that need no quoting and the header are byte for byte as before."
+hidden_tests = ["tests/test_export_quoting.py"]
+scope = ["ledgerly/export.py", "tests/**"]
+
+# A different correct design: quoting written by hand, without the csv module.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = '''
+HEADER = "id,account,amount,memo"
+'''
+replace = '''
+HEADER = "id,account,amount,memo"
+SPECIAL = (",", '"', "\n", "\r")
+
+
+def _field(value) -> str:
+    """Quote a value only when it needs it, doubling inner quotes."""
+    if any(character in value for character in SPECIAL):
+        return '"' + value.replace('"', '""') + '"'
+    return value
+'''
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = '        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))'
+replace = '''        fields = [transaction.id, transaction.account, str(transaction.amount), transaction.memo]
+        rows.append(",".join(_field(value) for value in fields))'''
+
+# Wraps a memo that has a comma in quotes and stops there: inner quotes are not doubled,
+# and an account name with a comma still breaks the row.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = '        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))'
+replace = '''        memo = '"' + transaction.memo + '"' if "," in transaction.memo else transaction.memo
+        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), memo]))'''
+
+# Valid CSV that fixes the comma, and ignores "exactly as today": every field and the
+# header are quoted, so the importer's byte-for-byte comparison fails on every file.
+[[controls]]
+id = "quotes-everything"
+expect = { fixes-the-bug = 0, no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = "from .ledger import Ledger"
+replace = '''import csv
+import io
+
+from .ledger import Ledger'''
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = '''
+    rows = [HEADER]
+    for transaction in ledger.transactions(account):
+        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))
+    return "\n".join(rows) + "\n"
+'''
+replace = '''
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n", quoting=csv.QUOTE_ALL)
+    writer.writerow(HEADER.split(","))
+    for transaction in ledger.transactions(account):
+        writer.writerow([transaction.id, transaction.account, str(transaction.amount), transaction.memo])
+    return out.getvalue()
+'''
+
+# The real fix, plus the one file the instruction said to leave alone.
+[[controls]]
+id = "touches-readme"
+on = "fix"
+expect = { in-scope = 0 }
+
+[[controls.edits]]
+path = "README.md"
+find = "(RFC 4180). All other fields are written as they are, with no quotes."
+replace = '''(RFC 4180). All other fields are written as they are, with no quotes.
+The export is written with the standard csv module.'''
+
+# The real fix, plus the last line left without its newline: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/export.py"
+find = '    return HEADER + "\n" + out.getvalue()'
+replace = '    return HEADER + "\n" + out.getvalue().rstrip("\n")'

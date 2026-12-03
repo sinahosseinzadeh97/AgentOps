@@ -1,5 +1,5 @@
 diff --git a/ledgerly/money.py b/ledgerly/money.py
-index 18ea79b..e1f24f7 100644
+index 18ea79b81fc117acd957c6d467591be60b60b2a1..e1f24f78810fe0459d857efb56c0e8363fa442d2 100644
 --- a/ledgerly/money.py
 +++ b/ledgerly/money.py
 @@ -4,7 +4,7 @@ Every amount is a decimal.Decimal. Floats are refused at the boundary because

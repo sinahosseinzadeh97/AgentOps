@@ -1,0 +1,44 @@
+# Built into demo/tasks/ledgerly--statement-misses-last-day by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "04ee9be8679ed98a086f15100c8dec9fdc670a7c"
+fix_commit = "1456ca07ae7ef790c730135fbded485ace0f6548"
+split = "development"
+category = "wrong-logic"
+synthetic = true
+tags = ["off-by-one", "dates"]
+behavior = "A statement lists the account's dated transactions from its first to its last day, both included, so a transaction on the last day appears and the closing balance counts it; the first day stays included and the days outside the period stay out."
+criterion = "A hidden unittest module passes: a statement for 1 to 30 April lists a transaction dated 30 April and its closing balance counts it; transactions dated 31 March and 1 May are left out; a transaction on the first day of a period is still listed; a one-day period lists that day's transaction."
+hidden_tests = ["tests/test_statement_period.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct form of the same rule.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/statement.py"
+find = "start <= t.date < end]"
+replace = "not (t.date < start or t.date > end)]"
+
+# Moves the window instead of widening it: the last day is in, the first day is now out.
+# The repository's own tests have no transaction on a first day, so they stay green.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/statement.py"
+find = "start <= t.date < end]"
+replace = "start < t.date <= end]"
+
+# The real fix, plus lines no longer sorted by date: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/statement.py"
+find = "    for transaction in sorted(period, key=lambda t: (t.date, t.id)):"
+replace = "    for transaction in period:"

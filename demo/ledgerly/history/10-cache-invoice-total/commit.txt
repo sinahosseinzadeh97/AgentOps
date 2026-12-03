@@ -1,0 +1,5 @@
+2026-06-22T16:45:00+00:00
+Cache an invoice's total
+
+Reports call total() once per line of output, and each call added up
+every line again.

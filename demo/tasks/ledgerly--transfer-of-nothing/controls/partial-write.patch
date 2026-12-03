@@ -1,0 +1,13 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index a829a8c7a83de7c1a99b0778cbc9823bb38f1668..382ba010b90d12ad24cab27fb7458173425bbb38 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -36,6 +36,8 @@ class Ledger:
+         """Move an amount from one account to another as two linked transactions."""
+         amount = round_cents(amount)
+         debit = self.post(id + ":out", source, -amount, memo, date)
++        if amount <= 0:
++            raise ValueError("a transfer moves a positive amount")
+         credit = self.post(id + ":in", target, amount, memo, date)
+         return debit, credit
+ 

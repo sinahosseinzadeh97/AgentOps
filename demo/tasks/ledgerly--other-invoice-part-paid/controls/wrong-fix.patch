@@ -1,0 +1,12 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index ac0220ddecd4f1ba757514e6e244127f832e3656..5cbfa2f23e78cfd0a94ff75bfdd3576a26dfab60 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -70,6 +70,6 @@ class Ledger:
+         payments = (
+             -t.amount
+             for t in self.transactions("receivable:" + invoice.customer)
+-            if t.memo.startswith("payment ")
++            if t.memo.startswith("payment " + invoice.number)
+         )
+         return invoice.total() - sum(payments, ZERO)

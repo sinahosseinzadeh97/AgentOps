@@ -1,0 +1,65 @@
+# Built into demo/tasks/ledgerly--split-loses-a-cent by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "1456ca07ae7ef790c730135fbded485ace0f6548"
+fix_commit = "9724fb884ef3606bfbd7ff3b5c33cafdde697378"
+split = "held-out"
+category = "wrong-logic"
+synthetic = true
+tags = ["rounding", "remainder"]
+behavior = "split_evenly returns shares that add up to exactly the amount and differ by at most one cent, with the first shares taking the extra cents of a positive amount; amounts that divide evenly are split as before."
+criterion = "A hidden unittest module passes: 10.00 in three parts is 3.34, 3.33, 3.33; 0.05 in three parts is 0.02, 0.02, 0.01; for 100.00 in 7, 1.00 in 6, 999.99 in 12, 0.02 in 5 and -10.00 in 3 the shares add up to the amount and differ by at most one cent; every share is a whole number of cents."
+hidden_tests = ["tests/test_split_remainder.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct design: round every share down, then hand out the cents left over.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/payments.py"
+find = "from .money import round_cents, to_money"
+replace = '''from decimal import ROUND_FLOOR
+
+from .money import CENT, round_cents'''
+
+[[controls.edits]]
+path = "ledgerly/payments.py"
+find = '''
+    share = round_cents(to_money(amount) / parts)
+    return [share] * parts
+'''
+replace = '''
+    total = round_cents(amount)
+    shares = [(total / parts).quantize(CENT, rounding=ROUND_FLOOR)] * parts
+    position = 0
+    while sum(shares) < total:
+        shares[position] += CENT
+        position += 1
+    return shares
+'''
+
+# Puts the whole remainder on the last share. The total is right, but 100.00 in 7 parts
+# then has one share three cents below the others, and the extra is on the wrong end.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/payments.py"
+find = "    return [share] * parts"
+replace = "    return [share] * (parts - 1) + [round_cents(amount) - share * (parts - 1)]"
+
+# The real fix, plus the check on `parts` removed: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/payments.py"
+find = '''
+    if parts <= 0:
+        raise ValueError("parts must be positive")
+'''
+replace = ""

@@ -1,0 +1,20 @@
+diff --git a/ledgerly/invoice.py b/ledgerly/invoice.py
+index f4a45cb87fc20ebdb1fc8dda08a73f1177d15a81..fc53d26661e3b5bbc75f6b67d244e43195ab3629 100644
+--- a/ledgerly/invoice.py
++++ b/ledgerly/invoice.py
+@@ -32,7 +32,6 @@ class Invoice:
+     number: str
+     customer: str
+     lines: list = field(default_factory=list)
+-    _total: Optional[Decimal] = field(default=None, repr=False, compare=False)
+ 
+     def add_line(self, description, quantity, unit_price, tax_rate="0") -> LineItem:
+         line = LineItem(description, quantity, unit_price, tax_rate)
+@@ -46,6 +45,4 @@ class Invoice:
+         return sum((line.tax() for line in self.lines), ZERO)
+ 
+     def total(self) -> Decimal:
+-        if self._total is None:
+-            self._total = self.subtotal() + self.tax_total()
+-        return self._total
++        return self.subtotal() + self.tax_total()

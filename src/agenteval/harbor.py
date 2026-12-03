@@ -124,6 +124,18 @@ def network_enforcement(spec: TrialSpec) -> str:
     return "harbor-policy" if spec.needs_network else "none-overlay"
 
 
+def docker(*args: str) -> str:
+    """Best effort: a Docker command that hangs or is missing must never cost a recorded result."""
+    try:
+        done = subprocess.run(
+            ["docker", *args], capture_output=True, text=True, check=False, timeout=DOCKER_TIMEOUT_SECONDS
+        )
+    except (OSError, subprocess.SubprocessError) as problem:
+        log.warning("docker %s did not complete: %s", args[0], problem)
+        return ""
+    return done.stdout
+
+
 class HarborRunner:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -203,19 +215,7 @@ class HarborRunner:
             project = trial.name.lower()
             label = f"label=com.docker.compose.project={project}"
             for kind, remove in (("ps -aq", "rm -f"), ("network ls -q", "network rm")):
-                found = self._docker(*kind.split(), "--filter", label).split()
+                found = docker(*kind.split(), "--filter", label).split()
                 if found:
-                    self._docker(*remove.split(), *found)
-            self._docker("rmi", f"{project}__env-main:latest")
-
-    @staticmethod
-    def _docker(*args: str) -> str:
-        """Best effort: a Docker command that hangs or is missing must never cost a recorded result."""
-        try:
-            done = subprocess.run(
-                ["docker", *args], capture_output=True, text=True, check=False, timeout=DOCKER_TIMEOUT_SECONDS
-            )
-        except (OSError, subprocess.SubprocessError) as problem:
-            log.warning("docker %s did not complete: %s", args[0], problem)
-            return ""
-        return done.stdout
+                    docker(*remove.split(), *found)
+            docker("rmi", f"{project}__env-main:latest")

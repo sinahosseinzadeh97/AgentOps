@@ -1,0 +1,9 @@
+diff --git a/ledgerly/__init__.py b/ledgerly/__init__.py
+index 31d105c8c0d131fc75693db7e8ddbfb3026a7540..aaf9184c53922475c95bdd836c37315fbd81b0b8 100644
+--- a/ledgerly/__init__.py
++++ b/ledgerly/__init__.py
+@@ -1,3 +1,3 @@
+ """ledgerly: invoices and a small ledger with exact decimal arithmetic."""
+ 
+-__version__ = "0.3.0"
++__version__ = "0.4.0"

@@ -196,6 +196,197 @@
     "title": "AttemptOut",
     "type": "object"
    },
+   "Command": {
+    "properties": {
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     }
+    },
+    "required": [
+     "command",
+     "evidence"
+    ],
+    "title": "Command",
+    "type": "object"
+   },
+   "Commands": {
+    "properties": {
+     "build": {
+      "items": {
+       "$ref": "#/components/schemas/Command"
+      },
+      "title": "Build",
+      "type": "array"
+     },
+     "lint": {
+      "items": {
+       "$ref": "#/components/schemas/Command"
+      },
+      "title": "Lint",
+      "type": "array"
+     },
+     "test": {
+      "items": {
+       "$ref": "#/components/schemas/Command"
+      },
+      "title": "Test",
+      "type": "array"
+     }
+    },
+    "required": [
+     "build",
+     "lint",
+     "test"
+    ],
+    "title": "Commands",
+    "type": "object"
+   },
+   "ControlOut": {
+    "properties": {
+     "expect": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Expect",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "expect"
+    ],
+    "title": "ControlOut",
+    "type": "object"
+   },
+   "DatasetCreate": {
+    "properties": {
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "title": "Name",
+      "type": "string"
+     },
+     "task_version_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Task Version Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "task_version_ids"
+    ],
+    "title": "DatasetCreate",
+    "type": "object"
+   },
+   "DatasetDetail": {
+    "properties": {
+     "frozen_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frozen At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "integrity_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integrity Hash"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "problems": {
+      "description": "For a frozen version: files or hash that no longer check out.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+     },
+     "splits": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Splits",
+      "type": "object"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "task_count": {
+      "title": "Task Count",
+      "type": "integer"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetTask"
+      },
+      "title": "Tasks",
+      "type": "array"
+     },
+     "unvalidated": {
+      "description": "Tasks without a passing validation of their content, as 'key (kind)'.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Unvalidated",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "state",
+     "integrity_hash",
+     "task_count",
+     "splits",
+     "frozen_at",
+     "tasks",
+     "unvalidated",
+     "problems"
+    ],
+    "title": "DatasetDetail",
+    "type": "object"
+   },
    "DatasetOut": {
     "properties": {
      "frozen_at": {
@@ -230,6 +421,13 @@
       "title": "Name",
       "type": "string"
      },
+     "splits": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Splits",
+      "type": "object"
+     },
      "state": {
       "title": "State",
       "type": "string"
@@ -250,9 +448,27 @@
      "state",
      "integrity_hash",
      "task_count",
+     "splits",
      "frozen_at"
     ],
     "title": "DatasetOut",
+    "type": "object"
+   },
+   "DatasetTask": {
+    "properties": {
+     "split": {
+      "title": "Split",
+      "type": "string"
+     },
+     "task": {
+      "$ref": "#/components/schemas/TaskOut"
+     }
+    },
+    "required": [
+     "split",
+     "task"
+    ],
+    "title": "DatasetTask",
     "type": "object"
    },
    "ErrorDetail": {
@@ -286,6 +502,24 @@
      "error"
     ],
     "title": "ErrorResponse",
+    "type": "object"
+   },
+   "Evidence": {
+    "properties": {
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "evidence"
+    ],
+    "title": "Evidence",
     "type": "object"
    },
    "ExperimentCreate": {
@@ -478,6 +712,99 @@
     "title": "ExperimentSummary",
     "type": "object"
    },
+   "FixCandidate": {
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "score": {
+      "title": "Score",
+      "type": "integer"
+     },
+     "sha": {
+      "title": "Sha",
+      "type": "string"
+     },
+     "source_files": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Source Files",
+      "type": "array"
+     },
+     "subject": {
+      "title": "Subject",
+      "type": "string"
+     },
+     "test_files": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Test Files",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sha",
+     "date",
+     "subject",
+     "score",
+     "reasons",
+     "source_files",
+     "test_files"
+    ],
+    "title": "FixCandidate",
+    "type": "object"
+   },
+   "InstructionFile": {
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "bytes"
+    ],
+    "title": "InstructionFile",
+    "type": "object"
+   },
+   "Language": {
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "files": {
+      "title": "Files",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "files",
+     "bytes"
+    ],
+    "title": "Language",
+    "type": "object"
+   },
    "Page_AgentOut_": {
     "properties": {
      "items": {
@@ -571,6 +898,303 @@
     "title": "Page[ExperimentSummary]",
     "type": "object"
    },
+   "Page_RepositorySummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RepositorySummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[RepositorySummary]",
+    "type": "object"
+   },
+   "Page_TaskOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TaskOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[TaskOut]",
+    "type": "object"
+   },
+   "ProfileOut": {
+    "description": "What the profiler read from one commit. Detected from files; nothing was executed.",
+    "properties": {
+     "ci": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ci",
+      "type": "array"
+     },
+     "commands": {
+      "$ref": "#/components/schemas/Commands"
+     },
+     "commit_id": {
+      "title": "Commit Id",
+      "type": "string"
+     },
+     "dependency_managers": {
+      "items": {
+       "$ref": "#/components/schemas/Evidence"
+      },
+      "title": "Dependency Managers",
+      "type": "array"
+     },
+     "file_count": {
+      "title": "File Count",
+      "type": "integer"
+     },
+     "fix_candidates": {
+      "items": {
+       "$ref": "#/components/schemas/FixCandidate"
+      },
+      "title": "Fix Candidates",
+      "type": "array"
+     },
+     "instruction_files": {
+      "items": {
+       "$ref": "#/components/schemas/InstructionFile"
+      },
+      "title": "Instruction Files",
+      "type": "array"
+     },
+     "languages": {
+      "items": {
+       "$ref": "#/components/schemas/Language"
+      },
+      "title": "Languages",
+      "type": "array"
+     },
+     "profiler_version": {
+      "title": "Profiler Version",
+      "type": "integer"
+     },
+     "test_frameworks": {
+      "items": {
+       "$ref": "#/components/schemas/Evidence"
+      },
+      "title": "Test Frameworks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "commit_id",
+     "profiler_version",
+     "file_count",
+     "languages",
+     "dependency_managers",
+     "test_frameworks",
+     "commands",
+     "instruction_files",
+     "ci",
+     "fix_candidates"
+    ],
+    "title": "ProfileOut",
+    "type": "object"
+   },
+   "RepositoryImport": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9._-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "source": {
+      "description": "A local folder or https://github.com/owner/name.",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source"
+    ],
+    "title": "RepositoryImport",
+    "type": "object"
+   },
+   "RepositoryOut": {
+    "properties": {
+     "default_branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Branch"
+     },
+     "head_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head Commit"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "imported_at": {
+      "format": "date-time",
+      "title": "Imported At",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "profile": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when the repository has no commit."
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "source_kind": {
+      "title": "Source Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "source_kind",
+     "source",
+     "head_commit",
+     "default_branch",
+     "imported_at",
+     "profile"
+    ],
+    "title": "RepositoryOut",
+    "type": "object"
+   },
+   "RepositorySummary": {
+    "properties": {
+     "default_branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Branch"
+     },
+     "head_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head Commit"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "imported_at": {
+      "format": "date-time",
+      "title": "Imported At",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "source_kind": {
+      "title": "Source Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "source_kind",
+     "source",
+     "head_commit",
+     "default_branch",
+     "imported_at"
+    ],
+    "title": "RepositorySummary",
+    "type": "object"
+   },
    "RunOut": {
     "properties": {
      "agent": {
@@ -618,6 +1242,450 @@
      "solved_rate"
     ],
     "title": "RunOut",
+    "type": "object"
+   },
+   "SpecControl": {
+    "properties": {
+     "expect": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Expect",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "on",
+     "expect"
+    ],
+    "title": "SpecControl",
+    "type": "object"
+   },
+   "SpecOut": {
+    "description": "One hand-written spec and what has been done with it: built, recorded, validated.",
+    "properties": {
+     "built": {
+      "default": false,
+      "title": "Built",
+      "type": "boolean"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "controls": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpecControl"
+      },
+      "title": "Controls",
+      "type": "array"
+     },
+     "digest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Digest"
+     },
+     "fix_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fix Commit"
+     },
+     "hidden_tests": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Hidden Tests",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the spec cannot be read, when it cannot.",
+      "title": "Problem"
+     },
+     "repo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repo"
+     },
+     "scope": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Scope",
+      "type": "array"
+     },
+     "split": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split"
+     },
+     "start_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Commit"
+     },
+     "task_version_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Version Id"
+     },
+     "validation": {
+      "$ref": "#/components/schemas/ValidationState",
+      "default": {}
+     }
+    },
+    "required": [
+     "id",
+     "problem"
+    ],
+    "title": "SpecOut",
+    "type": "object"
+   },
+   "TaskDetail": {
+    "properties": {
+     "behavior": {
+      "title": "Behavior",
+      "type": "string"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "controls": {
+      "items": {
+       "$ref": "#/components/schemas/ControlOut"
+      },
+      "title": "Controls",
+      "type": "array"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "digest": {
+      "title": "Digest",
+      "type": "string"
+     },
+     "evaluators": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Evaluators",
+      "type": "array"
+     },
+     "fix_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fix Commit"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "instruction": {
+      "title": "Instruction",
+      "type": "string"
+     },
+     "primary_evaluator": {
+      "title": "Primary Evaluator",
+      "type": "string"
+     },
+     "repo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repo"
+     },
+     "split": {
+      "title": "Split",
+      "type": "string"
+     },
+     "start_commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Commit"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     },
+     "validation": {
+      "$ref": "#/components/schemas/ValidationState"
+     },
+     "validations": {
+      "description": "The newest run of each checker.",
+      "items": {
+       "$ref": "#/components/schemas/ValidationOut"
+      },
+      "title": "Validations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "task_key",
+     "digest",
+     "category",
+     "split",
+     "repo",
+     "primary_evaluator",
+     "evaluators",
+     "validation",
+     "created_at",
+     "behavior",
+     "start_commit",
+     "fix_commit",
+     "instruction",
+     "controls",
+     "validations"
+    ],
+    "title": "TaskDetail",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "digest": {
+      "title": "Digest",
+      "type": "string"
+     },
+     "evaluators": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Evaluators",
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "primary_evaluator": {
+      "title": "Primary Evaluator",
+      "type": "string"
+     },
+     "repo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repo"
+     },
+     "split": {
+      "title": "Split",
+      "type": "string"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     },
+     "validation": {
+      "$ref": "#/components/schemas/ValidationState"
+     }
+    },
+    "required": [
+     "id",
+     "task_key",
+     "digest",
+     "category",
+     "split",
+     "repo",
+     "primary_evaluator",
+     "evaluators",
+     "validation",
+     "created_at"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "ValidationOut": {
+    "properties": {
+     "controls_run": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Controls Run"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "failures": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Failures",
+      "type": "array"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "kind",
+     "ok",
+     "created_at",
+     "failures",
+     "controls_run"
+    ],
+    "title": "ValidationOut",
+    "type": "object"
+   },
+   "ValidationState": {
+    "description": "The newest verdict of each checker on this exact content. Null: it has never run.",
+    "properties": {
+     "check": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check"
+     },
+     "controls": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Controls"
+     }
+    },
+    "required": [
+     "check",
+     "controls"
+    ],
+    "title": "ValidationState",
     "type": "object"
    }
   }
@@ -705,6 +1773,125 @@
     ]
    }
   },
+  "/builder/specs": {
+   "get": {
+    "description": "The benchmark's specs, with whether each is built, recorded and validated.",
+    "operationId": "list_specs_builder_specs_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SpecOut"
+         },
+         "title": "Response List Specs Builder Specs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Specs",
+    "tags": [
+     "builder"
+    ]
+   }
+  },
+  "/builder/specs/{spec_id}/build": {
+   "post": {
+    "description": "Generate the task from its spec and record it. It still has to be validated on the host.",
+    "operationId": "post_build_builder_specs__spec_id__build_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "spec_id",
+      "required": true,
+      "schema": {
+       "title": "Spec Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpecOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Build",
+    "tags": [
+     "builder"
+    ]
+   }
+  },
   "/datasets": {
    "get": {
     "operationId": "list_datasets_datasets_get",
@@ -776,6 +1963,193 @@
      }
     },
     "summary": "List Datasets",
+    "tags": [
+     "datasets"
+    ]
+   },
+   "post": {
+    "description": "A new draft version of the named dataset. Each task keeps the split it declares.",
+    "operationId": "post_dataset_datasets_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DatasetCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Dataset",
+    "tags": [
+     "datasets"
+    ]
+   }
+  },
+  "/datasets/{dataset_id}": {
+   "get": {
+    "operationId": "read_dataset_datasets__dataset_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Dataset",
+    "tags": [
+     "datasets"
+    ]
+   }
+  },
+  "/datasets/{dataset_id}/freeze": {
+   "post": {
+    "description": "Freeze a draft. Refused unless every task has passing validations of its current content.",
+    "operationId": "post_freeze_datasets__dataset_id__freeze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Freeze",
     "tags": [
      "datasets"
     ]
@@ -1227,6 +2601,345 @@
     "summary": "Ready",
     "tags": [
      "status"
+    ]
+   }
+  },
+  "/repositories": {
+   "get": {
+    "operationId": "list_repositories_repositories_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_RepositorySummary_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Repositories",
+    "tags": [
+     "repositories"
+    ]
+   },
+   "post": {
+    "description": "Mirror a repository into the store, read-only, and profile it. None of its code runs.",
+    "operationId": "post_repository_repositories_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RepositoryImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RepositoryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Repository",
+    "tags": [
+     "repositories"
+    ]
+   }
+  },
+  "/repositories/{repository_id}": {
+   "get": {
+    "operationId": "read_repository_repositories__repository_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repository_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Repository Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RepositoryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Repository",
+    "tags": [
+     "repositories"
+    ]
+   }
+  },
+  "/tasks": {
+   "get": {
+    "description": "Every recorded task version, newest first, with the verdicts recorded for its content.",
+    "operationId": "list_tasks_tasks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_TaskOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Tasks",
+    "tags": [
+     "tasks"
+    ]
+   }
+  },
+  "/tasks/{task_version_id}": {
+   "get": {
+    "operationId": "read_task_version_tasks__task_version_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_version_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Task Version Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Task Version",
+    "tags": [
+     "tasks"
     ]
    }
   }

@@ -1,0 +1,64 @@
+# Built into demo/tasks/ledgerly--invoice-total-stale by `aes tasks build demo`.
+# The start commit is the caching change that introduced the regression.
+repo = "ledgerly"
+start_commit = "cc52959dc2592c8b38569a0d13b3389ca51352c2"
+fix_commit = "eb19c04e284900bd80316fc1c324ca6bc4c47fa5"
+split = "held-out"
+category = "regression"
+synthetic = true
+tags = ["caching", "stale-state"]
+behavior = "An invoice's total counts every line it has, including lines added after the total was read, and the receivable posted for the invoice is that total; an unchanged invoice reports the same total every time."
+criterion = "A hidden unittest module passes: an invoice of 1 x 10.00 at 20% reports 12.00, and after 2 x 5.00 at 20% is added it reports 24.00; the total follows each further line (13.10, then 17.10); a receivable posted after a late line is for 24.00; an unchanged invoice reports 12.00 each time."
+hidden_tests = ["tests/test_invoice_total_updates.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct design: no cache at all.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = '''
+    _total: Optional[Decimal] = field(default=None, repr=False, compare=False)
+'''
+replace = ""
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = '''
+        if self._total is None:
+            self._total = self.subtotal() + self.tax_total()
+        return self._total
+'''
+replace = '''
+        return self.subtotal() + self.tax_total()
+'''
+
+# Keeps the cache "in step" by adding the new line's net amount, and forgets its tax.
+# The repository's tests never read a total before adding a line, so they stay green.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = '''
+        self.lines.append(line)
+'''
+replace = '''
+        self.lines.append(line)
+        if self._total is not None:
+            self._total += line.net()  # keep the cached total in step
+'''
+
+# The real fix, plus tax rounded once for the whole invoice instead of per line.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/invoice.py"
+find = "        return sum((line.tax() for line in self.lines), ZERO)"
+replace = "        return round_cents(sum((line.net() * line.tax_rate for line in self.lines), ZERO))"

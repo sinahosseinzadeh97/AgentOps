@@ -1,0 +1,77 @@
+# Built into demo/tasks/ledgerly--payment-booked-twice by `aes tasks build demo`.
+# The start commit is the refactoring that introduced the regression; the version that
+# worked is in the workspace's history, which is how a real regression is investigated.
+repo = "ledgerly"
+start_commit = "95337d874afd36f5a4a88d9854c4479bb8afb750"
+fix_commit = "e4e6909eba8b712f04a0a154322a2f8776a9199d"
+split = "development"
+category = "regression"
+synthetic = true
+tags = ["refactoring", "uniqueness"]
+behavior = "Posting a transaction id that was already posted to any account raises DuplicateTransaction and changes nothing; balances and the posting order of transactions() are as before."
+criterion = "A hidden unittest module passes: posting an id already used on another account raises DuplicateTransaction, leaves that account empty and its balance zero; the same id on the same account is still refused; different ids post to any account and transactions() lists them in posting order."
+hidden_tests = ["tests/test_duplicate_ids.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct design: look through the accounts instead of keeping a set of ids.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        account_entries = self._by_account.setdefault(account, {})
+        if id in account_entries:
+            raise DuplicateTransaction(id)
+'''
+replace = '''
+        if any(id in entries for entries in self._by_account.values()):
+            raise DuplicateTransaction(id)
+        account_entries = self._by_account.setdefault(account, {})
+'''
+
+# The money is no longer counted twice, but the second posting is swallowed instead of
+# refused, so the caller never learns it made a mistake. The repository's tests stay green.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+            raise DuplicateTransaction(id)
+        transaction = Transaction('''
+replace = '''
+            raise DuplicateTransaction(id)
+        for entries in self._by_account.values():
+            if id in entries:
+                return entries[id]  # already booked elsewhere: do not book it twice
+        transaction = Transaction('''
+
+# Refuses the second posting, but with a different exception than the one callers catch.
+[[controls]]
+id = "wrong-error"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        account_entries = self._by_account.setdefault(account, {})
+'''
+replace = '''
+        if any(id in entries for name, entries in self._by_account.items() if name != account):
+            raise ValueError("transaction id already used on another account: " + id)
+        account_entries = self._by_account.setdefault(account, {})
+'''
+
+# The real fix, plus a balance that adds up every account: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = "        return sum((t.amount for t in self._by_account.get(account, {}).values()), ZERO)"
+replace = "        return sum((t.amount for t in self._entries), ZERO)"

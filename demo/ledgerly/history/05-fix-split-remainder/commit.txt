@@ -1,0 +1,6 @@
+2026-03-23T15:05:00+00:00
+Split amounts without losing the cents that do not divide evenly
+
+Every share was the rounded quotient, so 10.00 in three parts came to
+9.99. Shares are now computed in whole cents and the first ones take the
+remainder.

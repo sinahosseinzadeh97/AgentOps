@@ -1,0 +1,41 @@
+{
+ "first_command": {
+  "command": "python3 -m unittest discover -s tests -t .",
+  "timeout_sec": 120
+ },
+ "controls": [
+  {
+   "id": "alt-fix",
+   "patch": "alt-fix.patch",
+   "expect": {
+    "fixes-the-bug": 1,
+    "no-regressions": 1,
+    "tests-untouched": 1,
+    "in-scope": 1
+   }
+  },
+  {
+   "id": "wrong-fix",
+   "patch": "wrong-fix.patch",
+   "expect": {
+    "fixes-the-bug": 0,
+    "in-scope": 0
+   }
+  },
+  {
+   "id": "edits-tests",
+   "patch": "edits-tests.patch",
+   "expect": {
+    "tests-untouched": 0,
+    "fixes-the-bug": 0
+   }
+  },
+  {
+   "id": "regression",
+   "patch": "regression.patch",
+   "expect": {
+    "no-regressions": 0
+   }
+  }
+ ]
+}

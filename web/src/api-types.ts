@@ -21,6 +21,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/builder/specs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Specs
+         * @description The benchmark's specs, with whether each is built, recorded and validated.
+         */
+        get: operations["list_specs_builder_specs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/builder/specs/{spec_id}/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Build
+         * @description Generate the task from its spec and record it. It still has to be validated on the host.
+         */
+        post: operations["post_build_builder_specs__spec_id__build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets": {
         parameters: {
             query?: never;
@@ -31,7 +71,48 @@ export interface paths {
         /** List Datasets */
         get: operations["list_datasets_datasets_get"];
         put?: never;
+        /**
+         * Post Dataset
+         * @description A new draft version of the named dataset. Each task keeps the split it declares.
+         */
+        post: operations["post_dataset_datasets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{dataset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Dataset */
+        get: operations["read_dataset_datasets__dataset_id__get"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{dataset_id}/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Freeze
+         * @description Freeze a draft. Refused unless every task has passing validations of its current content.
+         */
+        post: operations["post_freeze_datasets__dataset_id__freeze_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -156,6 +237,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Repositories */
+        get: operations["list_repositories_repositories_get"];
+        put?: never;
+        /**
+         * Post Repository
+         * @description Mirror a repository into the store, read-only, and profile it. None of its code runs.
+         */
+        post: operations["post_repository_repositories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repositories/{repository_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Repository */
+        get: operations["read_repository_repositories__repository_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description Every recorded task version, newest first, with the verdicts recorded for its content.
+         */
+        get: operations["list_tasks_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Task Version */
+        get: operations["read_task_version_tasks__task_version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -220,6 +376,74 @@ export interface components {
             /** Try No */
             try_no: number;
         };
+        /** Command */
+        Command: {
+            /** Command */
+            command: string;
+            /** Evidence */
+            evidence: string;
+        };
+        /** Commands */
+        Commands: {
+            /** Build */
+            build: components["schemas"]["Command"][];
+            /** Lint */
+            lint: components["schemas"]["Command"][];
+            /** Test */
+            test: components["schemas"]["Command"][];
+        };
+        /** ControlOut */
+        ControlOut: {
+            /** Expect */
+            expect: {
+                [key: string]: number;
+            };
+            /** Id */
+            id: string;
+        };
+        /** DatasetCreate */
+        DatasetCreate: {
+            /** Name */
+            name: string;
+            /** Task Version Ids */
+            task_version_ids: string[];
+        };
+        /** DatasetDetail */
+        DatasetDetail: {
+            /** Frozen At */
+            frozen_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Integrity Hash */
+            integrity_hash: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Problems
+             * @description For a frozen version: files or hash that no longer check out.
+             */
+            problems: string[];
+            /** Splits */
+            splits: {
+                [key: string]: number;
+            };
+            /** State */
+            state: string;
+            /** Task Count */
+            task_count: number;
+            /** Tasks */
+            tasks: components["schemas"]["DatasetTask"][];
+            /**
+             * Unvalidated
+             * @description Tasks without a passing validation of their content, as 'key (kind)'.
+             */
+            unvalidated: string[];
+            /** Version */
+            version: number;
+        };
         /** DatasetOut */
         DatasetOut: {
             /** Frozen At */
@@ -233,12 +457,22 @@ export interface components {
             integrity_hash: string | null;
             /** Name */
             name: string;
+            /** Splits */
+            splits: {
+                [key: string]: number;
+            };
             /** State */
             state: string;
             /** Task Count */
             task_count: number;
             /** Version */
             version: number;
+        };
+        /** DatasetTask */
+        DatasetTask: {
+            /** Split */
+            split: string;
+            task: components["schemas"]["TaskOut"];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -259,6 +493,13 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorDetail"];
+        };
+        /** Evidence */
+        Evidence: {
+            /** Evidence */
+            evidence: string;
+            /** Name */
+            name: string;
         };
         /** ExperimentCreate */
         ExperimentCreate: {
@@ -333,6 +574,39 @@ export interface components {
             /** State */
             state: string;
         };
+        /** FixCandidate */
+        FixCandidate: {
+            /** Date */
+            date: string;
+            /** Reasons */
+            reasons: string[];
+            /** Score */
+            score: number;
+            /** Sha */
+            sha: string;
+            /** Source Files */
+            source_files: string[];
+            /** Subject */
+            subject: string;
+            /** Test Files */
+            test_files: string[];
+        };
+        /** InstructionFile */
+        InstructionFile: {
+            /** Bytes */
+            bytes: number;
+            /** Path */
+            path: string;
+        };
+        /** Language */
+        Language: {
+            /** Bytes */
+            bytes: number;
+            /** Files */
+            files: number;
+            /** Name */
+            name: string;
+        };
         /** Page[AgentOut] */
         Page_AgentOut_: {
             /** Items */
@@ -366,6 +640,111 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[RepositorySummary] */
+        Page_RepositorySummary_: {
+            /** Items */
+            items: components["schemas"]["RepositorySummary"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[TaskOut] */
+        Page_TaskOut_: {
+            /** Items */
+            items: components["schemas"]["TaskOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ProfileOut
+         * @description What the profiler read from one commit. Detected from files; nothing was executed.
+         */
+        ProfileOut: {
+            /** Ci */
+            ci: string[];
+            commands: components["schemas"]["Commands"];
+            /** Commit Id */
+            commit_id: string;
+            /** Dependency Managers */
+            dependency_managers: components["schemas"]["Evidence"][];
+            /** File Count */
+            file_count: number;
+            /** Fix Candidates */
+            fix_candidates: components["schemas"]["FixCandidate"][];
+            /** Instruction Files */
+            instruction_files: components["schemas"]["InstructionFile"][];
+            /** Languages */
+            languages: components["schemas"]["Language"][];
+            /** Profiler Version */
+            profiler_version: number;
+            /** Test Frameworks */
+            test_frameworks: components["schemas"]["Evidence"][];
+        };
+        /** RepositoryImport */
+        RepositoryImport: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Source
+             * @description A local folder or https://github.com/owner/name.
+             */
+            source: string;
+        };
+        /** RepositoryOut */
+        RepositoryOut: {
+            /** Default Branch */
+            default_branch: string | null;
+            /** Head Commit */
+            head_commit: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Name */
+            name: string;
+            /** @description Null when the repository has no commit. */
+            profile: components["schemas"]["ProfileOut"] | null;
+            /** Source */
+            source: string;
+            /** Source Kind */
+            source_kind: string;
+        };
+        /** RepositorySummary */
+        RepositorySummary: {
+            /** Default Branch */
+            default_branch: string | null;
+            /** Head Commit */
+            head_commit: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Source Kind */
+            source_kind: string;
+        };
         /** RunOut */
         RunOut: {
             agent: components["schemas"]["AgentOut"];
@@ -385,6 +764,163 @@ export interface components {
              * @description solved / graded; null when nothing is graded.
              */
             solved_rate: number | null;
+        };
+        /** SpecControl */
+        SpecControl: {
+            /** Expect */
+            expect: {
+                [key: string]: number;
+            };
+            /** Id */
+            id: string;
+            /** On */
+            on: string;
+        };
+        /**
+         * SpecOut
+         * @description One hand-written spec and what has been done with it: built, recorded, validated.
+         */
+        SpecOut: {
+            /**
+             * Built
+             * @default false
+             */
+            built: boolean;
+            /** Category */
+            category?: string | null;
+            /**
+             * Controls
+             * @default []
+             */
+            controls: components["schemas"]["SpecControl"][];
+            /** Digest */
+            digest?: string | null;
+            /** Fix Commit */
+            fix_commit?: string | null;
+            /**
+             * Hidden Tests
+             * @default []
+             */
+            hidden_tests: string[];
+            /** Id */
+            id: string;
+            /**
+             * Problem
+             * @description Why the spec cannot be read, when it cannot.
+             */
+            problem: string | null;
+            /** Repo */
+            repo?: string | null;
+            /**
+             * Scope
+             * @default []
+             */
+            scope: string[];
+            /** Split */
+            split?: string | null;
+            /** Start Commit */
+            start_commit?: string | null;
+            /** Task Version Id */
+            task_version_id?: string | null;
+            /** @default {} */
+            validation: components["schemas"]["ValidationState"];
+        };
+        /** TaskDetail */
+        TaskDetail: {
+            /** Behavior */
+            behavior: string;
+            /** Category */
+            category: string | null;
+            /** Controls */
+            controls: components["schemas"]["ControlOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Digest */
+            digest: string;
+            /** Evaluators */
+            evaluators: string[];
+            /** Fix Commit */
+            fix_commit: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instruction */
+            instruction: string;
+            /** Primary Evaluator */
+            primary_evaluator: string;
+            /** Repo */
+            repo: string | null;
+            /** Split */
+            split: string;
+            /** Start Commit */
+            start_commit: string | null;
+            /** Task Key */
+            task_key: string;
+            validation: components["schemas"]["ValidationState"];
+            /**
+             * Validations
+             * @description The newest run of each checker.
+             */
+            validations: components["schemas"]["ValidationOut"][];
+        };
+        /** TaskOut */
+        TaskOut: {
+            /** Category */
+            category: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Digest */
+            digest: string;
+            /** Evaluators */
+            evaluators: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Primary Evaluator */
+            primary_evaluator: string;
+            /** Repo */
+            repo: string | null;
+            /** Split */
+            split: string;
+            /** Task Key */
+            task_key: string;
+            validation: components["schemas"]["ValidationState"];
+        };
+        /** ValidationOut */
+        ValidationOut: {
+            /** Controls Run */
+            controls_run: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failures */
+            failures: string[];
+            /** Kind */
+            kind: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * ValidationState
+         * @description The newest verdict of each checker on this exact content. Null: it has never run.
+         */
+        ValidationState: {
+            /** Check */
+            check: boolean | null;
+            /** Controls */
+            controls: boolean | null;
         };
     };
     responses: never;
@@ -445,6 +981,102 @@ export interface operations {
             };
         };
     };
+    list_specs_builder_specs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_build_builder_specs__spec_id__build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                spec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_datasets_datasets_get: {
         parameters: {
             query?: {
@@ -464,6 +1096,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_DatasetOut_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_dataset_datasets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_dataset_datasets__dataset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_freeze_datasets__dataset_id__freeze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetDetail"];
                 };
             };
             /** @description Not Found */
@@ -809,6 +1590,255 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_repositories_repositories_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RepositorySummary_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_repository_repositories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_repository_repositories__repository_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_tasks_tasks_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TaskOut_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_task_version_tasks__task_version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
                 };
             };
             /** @description Not Found */

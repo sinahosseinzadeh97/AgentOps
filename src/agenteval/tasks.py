@@ -1,8 +1,9 @@
-"""The task store and dataset versions: import, freeze, verify.
+"""The task store and dataset versions: import, validate, freeze, verify.
 
 An imported task is copied into the store under its content digest and never edited
-there. A dataset version lists task versions; freezing it records one hash over that
-list, and every experiment re-checks both the files and the hash before it starts.
+there. A dataset version lists task versions; freezing it needs a passing validation of
+every task's current content and records one hash over the list, and every experiment
+re-checks both the files and the hash before it starts.
 """
 
 from __future__ import annotations
@@ -14,14 +15,18 @@ import tomllib
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from agenteval.config import Settings
-from agenteval.models import DatasetVersion, DatasetVersionTask, TaskVersion
+from agenteval.models import DatasetVersion, DatasetVersionTask, TaskValidation, TaskVersion
 from agenteval.states import transition
+
+if TYPE_CHECKING:
+    from agenteval.validation import Validation
 
 # The same folders upstream's dir_digest skips, so our digests equal the ones its checkers record.
 JUNK_DIRS = frozenset(
@@ -41,10 +46,24 @@ JUNK_DIRS = frozenset(
     }
 )
 COMPOSE_FILES = ("docker-compose.yaml", "docker-compose.yml", "compose.yaml", "compose.yml")
+DEFAULT_SPLIT = "development"
+VALIDATION_KINDS = ("check", "controls")
+META_KEYS = (
+    "category",
+    "kind",
+    "repo",
+    "start_commit",
+    "fix_commit",
+    "fix_date",
+)  # from [metadata.relai.coding]
 
 
 class TaskError(ValueError):
-    """The task or dataset cannot be accepted, with the reason."""
+    """The task or dataset cannot be accepted, with the reason. `code` is stable for programs."""
+
+    def __init__(self, message: str, code: str = "task_refused") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def _files(root: Path) -> list[Path]:
@@ -117,6 +136,14 @@ def read_task(task_dir: Path) -> tuple[str, list[dict[str, Any]], str]:
     return key, evaluators, primary
 
 
+def read_meta(task_dir: Path) -> dict[str, Any]:
+    """What a task says about itself, for listing and for its split. Call after `read_task` accepted it."""
+    relai = tomllib.loads((task_dir / "task.toml").read_text()).get("metadata", {}).get("relai", {})
+    coding = relai.get("coding", {})
+    meta = {key: coding[key] for key in META_KEYS if isinstance(coding.get(key), str)}
+    return {**meta, "split": relai.get("split", DEFAULT_SPLIT), "behavior": str(relai.get("behavior", ""))}
+
+
 def _copy_into_store(source: Path, stored: Path, digest: str, key: str) -> None:
     """Copy to a staging folder, verify it, then rename. A failed copy leaves nothing at the final path."""
     stored.parent.mkdir(parents=True, exist_ok=True)
@@ -141,24 +168,70 @@ def import_task(session: Session, task_dir: Path, settings: Settings) -> TaskVer
         return existing
     stored = settings.task_store / key / digest[:16] / key
     if not stored.exists():
-        _copy_into_store(task_dir, stored, digest, key)
+        try:
+            _copy_into_store(task_dir, stored, digest, key)
+        except OSError as problem:
+            raise TaskError(f"{key}: the task could not be copied into the store: {problem}") from problem
     elif dir_digest(stored) != digest:
         raise TaskError(f"{key}: the stored copy no longer matches its digest; the task store was changed")
     version = TaskVersion(
-        task_key=key, digest=digest, path=str(stored), evaluators=evaluators, primary_evaluator=primary
+        task_key=key,
+        digest=digest,
+        path=str(stored),
+        evaluators=evaluators,
+        primary_evaluator=primary,
+        meta=read_meta(task_dir),
     )
     session.add(version)
     session.flush()
     return version
 
 
+def record_validation(session: Session, task_key: str, result: Validation) -> TaskValidation:
+    """Append one checker's verdict. Evidence is never edited: a new run adds a new row."""
+    row = TaskValidation(
+        task_key=task_key, digest=result.digest, kind=result.kind, ok=result.ok, report=result.report
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def validation_status(session: Session, task_key: str, digest: str) -> dict[str, bool | None]:
+    """The newest verdict of each checker on this content; None where it has never run."""
+    oldest_first = (
+        select(TaskValidation.kind, TaskValidation.ok)
+        .where(TaskValidation.task_key == task_key, TaskValidation.digest == digest)
+        .order_by(TaskValidation.id)
+    )
+    verdicts: dict[str, bool | None] = dict.fromkeys(VALIDATION_KINDS)
+    for kind, ok in session.execute(oldest_first):  # a later row replaces an earlier one
+        verdicts[kind] = ok
+    return verdicts
+
+
+def unvalidated(session: Session, dataset: DatasetVersion) -> list[str]:
+    """Tasks lacking a passing validation of their current content, as "key (kind)".
+
+    The rule lives in the database (migration 0002), where the freeze trigger applies it too.
+    """
+    session.flush()
+    return list(session.scalars(text("SELECT unvalidated_tasks(:id)"), {"id": dataset.id}))
+
+
 def create_dataset_version(
-    session: Session, name: str, task_versions: list[TaskVersion], split: str = "development"
+    session: Session, name: str, task_versions: list[TaskVersion], split: str | None = None
 ) -> DatasetVersion:
-    """A new draft version of the named dataset. Changing a frozen dataset always means a new version."""
+    """A new draft version of the named dataset. Changing a frozen dataset always means a new version.
+
+    Each task keeps the split it declares (development or held-out) unless `split` overrides it.
+    """
     latest = session.scalar(select(func.max(DatasetVersion.version)).where(DatasetVersion.name == name)) or 0
     dataset = DatasetVersion(id=uuid.uuid4(), name=name, version=latest + 1)
-    dataset.members = [DatasetVersionTask(task_version_id=tv.id, split=split) for tv in task_versions]
+    dataset.members = [
+        DatasetVersionTask(task_version_id=tv.id, split=split or tv.meta.get("split", DEFAULT_SPLIT))
+        for tv in task_versions
+    ]
     session.add(dataset)
     session.flush()
     return dataset
@@ -172,10 +245,24 @@ def integrity_hash(dataset: DatasetVersion) -> str:
 def freeze_dataset(session: Session, dataset: DatasetVersion) -> str:
     if not dataset.members:
         raise TaskError(f"{dataset.name} v{dataset.version} has no tasks")
+    missing = unvalidated(session, dataset)
+    if missing:
+        raise TaskError(
+            f"{dataset.name} v{dataset.version} cannot be frozen: no passing validation of the current "
+            f"content of {', '.join(missing)}",
+            code="not_validated",
+        )
     digest = integrity_hash(dataset)
-    transition(
-        session, DatasetVersion, dataset.id, "frozen", integrity_hash=digest, frozen_at=datetime.now(UTC)
-    )
+    try:
+        transition(
+            session, DatasetVersion, dataset.id, "frozen", integrity_hash=digest, frozen_at=datetime.now(UTC)
+        )
+    except DBAPIError as refused:
+        # The database applies the same rule (migration 0002). It can still say no here when a failing
+        # verdict was recorded between the check above and this update.
+        if "cannot be frozen" not in str(refused.orig):
+            raise
+        raise TaskError(str(refused.orig).splitlines()[0], code="not_validated") from refused
     session.refresh(dataset)
     return digest
 

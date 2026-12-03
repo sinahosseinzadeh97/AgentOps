@@ -10,6 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATABASE_URL = "postgresql+psycopg://aes:aes@127.0.0.1:54329/aes"
 DEFAULT_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"  # the web app in development
+DEFAULT_ALLOWED_HOSTS = "127.0.0.1,localhost"  # names the API answers to; anything else is another site
 
 
 @dataclass(frozen=True)
@@ -20,11 +21,22 @@ class Settings:
     harbor_bin: Path
     worker_concurrency: int
     cors_origins: tuple[str, ...]
+    allowed_hosts: tuple[str, ...]
 
     @property
     def task_store(self) -> Path:
         """Immutable copies of imported tasks, one folder per task digest."""
         return self.data_dir / "tasks"
+
+    @property
+    def repo_store(self) -> Path:
+        """Read-only mirrors of imported repositories, one bare repository per name."""
+        return self.data_dir / "repos"
+
+    @property
+    def benchmark_dir(self) -> Path:
+        """The benchmark whose specs the builder page lists: specs/, tasks/ and its source repositories."""
+        return self.repo_root / "demo"
 
     @property
     def jobs_dir(self) -> Path:
@@ -44,5 +56,8 @@ def get_settings() -> Settings:
         worker_concurrency=int(env.get("AES_WORKER_CONCURRENCY", "2")),
         cors_origins=tuple(
             o.strip() for o in env.get("AES_CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",") if o.strip()
+        ),
+        allowed_hosts=tuple(
+            h.strip() for h in env.get("AES_ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",") if h.strip()
         ),
     )

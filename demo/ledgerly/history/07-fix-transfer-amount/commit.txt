@@ -1,0 +1,5 @@
+2026-04-14T08:55:00+00:00
+Refuse transfers that are not for a positive amount
+
+A negative transfer moved money the other way and a zero transfer left
+two empty transactions. The amount is checked before anything is posted.

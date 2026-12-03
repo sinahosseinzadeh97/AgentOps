@@ -1,0 +1,5 @@
+2026-08-03T17:10:00+00:00
+Add a failing test for the statement balance ticket
+
+Reproduces the support ticket: a statement that starts on a day with a
+transaction shows a balance that is too high. Not fixed yet.

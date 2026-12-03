@@ -1,27 +1,36 @@
-"""The control plane's HTTP API. It never touches Docker and never runs repository code."""
+"""The control plane's HTTP API. It never touches Docker, and never runs the code of an agent or of an
+imported repository. The one script it starts is a benchmark's own `build.sh`, when a task is built.
+
+It answers only under this machine's own names, and refuses a write that a browser says came from
+another site: a page open in the same browser must not be able to drive it.
+
+Experiments and agents are here; repositories, tasks, datasets and the builder are in api_library.
+"""
 
 from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Query, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agenteval import __version__
+from agenteval.api_library import router as library_router
+from agenteval.api_shared import ERROR_RESPONSES, Limit, Offset, Page, SessionDep, page
+from agenteval.builder import BuildError
 from agenteval.config import get_settings
-from agenteval.db import session_scope
 from agenteval.experiments import (
     ExperimentError,
     cancel_experiment,
@@ -29,23 +38,16 @@ from agenteval.experiments import (
     start_experiment,
 )
 from agenteval.metrics import solved
-from agenteval.models import AgentConfig, Attempt, DatasetVersion, Experiment, Run
+from agenteval.models import AgentConfig, Attempt, Experiment, Run
+from agenteval.repos import RepoError
 from agenteval.states import InvalidTransition
+from agenteval.tasks import TaskError
 
 log = logging.getLogger("agenteval.api")
 
 
-def get_session() -> Iterator[Session]:
-    with session_scope() as session:
-        yield session
-
-
-# scope="function": the transaction commits before the response is sent, so a client that reads
-# straight after a write sees it, and a failed commit becomes an error response rather than a lie.
-SessionDep = Annotated[Session, Depends(get_session, scope="function")]
-Limit = Annotated[int, Query(ge=1, le=200)]
-Offset = Annotated[int, Query(ge=0)]
 ERROR_STATUS = {"not_found": 404, "queue_full": 429}
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
 
@@ -70,40 +72,40 @@ def http_error(_: Request, error: StarletteHTTPException) -> JSONResponse:
     return _error(HTTP_CODES.get(error.status_code, "http_error"), str(error.detail), error.status_code)
 
 
+def refusal(_: Request, error: TaskError | BuildError | RepoError) -> JSONResponse:
+    """A task, build or repository the domain refuses. Bad input is 422; a clash with what exists is 409."""
+    code = getattr(error, "code", "build_refused")
+    return _error(code, str(error), 422 if code == "repository_refused" else 409)
+
+
+def unexpected_error(request: Request, error: Exception) -> JSONResponse:
+    """Anything nobody planned for still answers in the one envelope, and keeps its details in the log."""
+    log.error("unhandled error on %s %s", request.method, request.url.path, exc_info=error)
+    return _error("internal", "the server could not complete the request; its log has the details", 500)
+
+
+async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """Refuse a request made under a foreign host name, and a write a browser attributes to another site.
+
+    CORS only stops another site from reading a response; the request itself still runs. A POST with
+    no body needs no permission at all, and a foreign name that resolves to 127.0.0.1 (DNS rebinding)
+    makes a page same-origin with this API. Both arrive here with a tell-tale header.
+    """
+    settings = get_settings()
+    if request.url.hostname not in settings.allowed_hosts:
+        return _error("forbidden_host", "this API answers only under this machine's own names", 403)
+    origin = request.headers.get("origin")
+    if request.method not in SAFE_METHODS and origin is not None and origin not in settings.cors_origins:
+        return _error("forbidden_origin", "writes are accepted only from the web app's own origin", 403)
+    return await call_next(request)
+
+
 def conflict_error(_: Request, error: IntegrityError) -> JSONResponse:
     log.warning("integrity error: %s", error.orig)
     return _error("conflict", "the request conflicts with existing data", 409)
 
 
-class ErrorDetail(BaseModel):
-    code: str = Field(description="Stable, for programs.")
-    message: str = Field(description="For people.")
-
-
-class ErrorResponse(BaseModel):
-    """Every refusal, whatever its cause, has this shape."""
-
-    error: ErrorDetail
-
-
-router = APIRouter(responses={status: {"model": ErrorResponse} for status in (404, 409, 422)})
-
-
-class Page[T](BaseModel):
-    items: list[T]
-    total: int
-    limit: int
-    offset: int
-
-
-class DatasetOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    version: int
-    state: str
-    integrity_hash: str | None
-    task_count: int
-    frozen_at: datetime | None
+router = APIRouter(responses=ERROR_RESPONSES)
 
 
 class AgentOut(BaseModel):
@@ -164,13 +166,6 @@ class ExperimentCreate(BaseModel):
     dataset_version_id: uuid.UUID
     agent_config_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
     attempts_per_task: int = Field(default=1, ge=1, le=10)
-
-
-def _dataset_out(dataset: DatasetVersion) -> DatasetOut:
-    return DatasetOut(
-        id=dataset.id, name=dataset.name, version=dataset.version, state=dataset.state,
-        integrity_hash=dataset.integrity_hash, task_count=len(dataset.members), frozen_at=dataset.frozen_at,
-    )  # fmt: skip
 
 
 def _agent_out(agent: AgentConfig) -> AgentOut:
@@ -243,13 +238,6 @@ def _load_experiment(session: Session, experiment_id: uuid.UUID) -> Experiment:
     return experiment
 
 
-def _page[Row, Out](session: Session, statement: Select[Any], limit: int, offset: int,
-                    convert: Callable[[Row], Out]) -> Page[Out]:  # fmt: skip
-    total = session.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
-    rows = session.scalars(statement.limit(limit).offset(offset)).all()
-    return Page(items=[convert(row) for row in rows], total=total, limit=limit, offset=offset)
-
-
 @router.get("/health", tags=["status"])
 def health() -> dict[str, str]:
     """The process is up."""
@@ -269,19 +257,9 @@ def ready(session: SessionDep) -> JSONResponse:
     )
 
 
-@router.get("/datasets", tags=["datasets"])
-def list_datasets(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> Page[DatasetOut]:
-    statement = (
-        select(DatasetVersion)
-        .options(selectinload(DatasetVersion.members))
-        .order_by(DatasetVersion.name, DatasetVersion.version.desc())
-    )
-    return _page(session, statement, limit, offset, _dataset_out)
-
-
 @router.get("/agents", tags=["agents"])
 def list_agents(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> Page[AgentOut]:
-    return _page(session, select(AgentConfig).order_by(AgentConfig.name), limit, offset, _agent_out)
+    return page(session, select(AgentConfig).order_by(AgentConfig.name), limit, offset, _agent_out)
 
 
 @router.get("/experiments", tags=["experiments"])
@@ -295,7 +273,7 @@ def list_experiments(
     )
     if state:
         statement = statement.where(Experiment.state == state)
-    return _page(session, statement, limit, offset, lambda e: ExperimentSummary(**_summary_fields(e)))
+    return page(session, statement, limit, offset, lambda e: ExperimentSummary(**_summary_fields(e)))
 
 
 @router.post("/experiments", status_code=201, tags=["experiments"])
@@ -339,12 +317,17 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
+    application.middleware("http")(guard)
+    application.add_exception_handler(Exception, unexpected_error)
     application.add_exception_handler(ExperimentError, domain_error)
+    for refused in (TaskError, BuildError, RepoError):
+        application.add_exception_handler(refused, refusal)
     application.add_exception_handler(InvalidTransition, state_error)
     application.add_exception_handler(RequestValidationError, validation_error)
     application.add_exception_handler(StarletteHTTPException, http_error)
     application.add_exception_handler(IntegrityError, conflict_error)
     application.include_router(router)
+    application.include_router(library_router)
     return application
 
 

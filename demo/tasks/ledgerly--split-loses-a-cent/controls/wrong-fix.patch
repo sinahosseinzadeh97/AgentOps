@@ -1,0 +1,10 @@
+diff --git a/ledgerly/payments.py b/ledgerly/payments.py
+index 7f2e7122ec1b78d34c78dfccc3ac75cb3fd51448..e687e23fa081c9975dc347b897a33b1c56caf738 100644
+--- a/ledgerly/payments.py
++++ b/ledgerly/payments.py
+@@ -8,4 +8,4 @@ def split_evenly(amount, parts) -> list:
+     if parts <= 0:
+         raise ValueError("parts must be positive")
+     share = round_cents(to_money(amount) / parts)
+-    return [share] * parts
++    return [share] * (parts - 1) + [round_cents(amount) - share * (parts - 1)]

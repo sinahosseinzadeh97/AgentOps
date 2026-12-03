@@ -1,0 +1,14 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index fca7382b9ea6c08bec3034fe5981cca4092d5241..7d019b15bf82dcc59220107b1cb371424d2b1e5e 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -30,6 +30,9 @@ class Ledger:
+         account_entries = self._by_account.setdefault(account, {})
+         if id in account_entries:
+             raise DuplicateTransaction(id)
++        for entries in self._by_account.values():
++            if id in entries:
++                return entries[id]  # already booked elsewhere: do not book it twice
+         transaction = Transaction(id, account, round_cents(amount), memo, date)
+         account_entries[id] = transaction
+         self._entries.append(transaction)

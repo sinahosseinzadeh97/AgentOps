@@ -1,0 +1,11 @@
+diff --git a/ledgerly/discount.py b/ledgerly/discount.py
+index d50c89482eb9bb19ffedcb818ee4b7318847a33d..8aa956e053702e5a45b69778774f86b574437809 100644
+--- a/ledgerly/discount.py
++++ b/ledgerly/discount.py
+@@ -9,4 +9,6 @@ HUNDRED = Decimal("100")
+ 
+ def apply_discount(amount, percent) -> Decimal:
+     """The amount after taking `percent` off, rounded to cents. `percent` is from 0 to 100."""
++    if to_money(percent) > HUNDRED:
++        raise ValueError("a discount cannot be more than 100 percent")
+     return round_cents(to_money(amount) * (HUNDRED - to_money(percent)) / HUNDRED)

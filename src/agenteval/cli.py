@@ -1,4 +1,4 @@
-"""The `aes` command line: migrations, seeding, dataset import, and the two processes."""
+"""The `aes` command line: migrations, seeding, building tasks, datasets, and the two processes."""
 
 from __future__ import annotations
 
@@ -12,10 +12,20 @@ from pathlib import Path
 from sqlalchemy import select
 
 from agenteval.agents import seed_agents
+from agenteval.builder import BuildError, build_benchmark, spec_dirs
 from agenteval.config import REPO_ROOT, get_settings
 from agenteval.db import session_scope
-from agenteval.models import DatasetVersion
-from agenteval.tasks import TaskError, create_dataset_version, freeze_dataset, import_task, verify_dataset
+from agenteval.models import DatasetVersion, Repository
+from agenteval.repos import RepoError, import_repository, profile_repository
+from agenteval.tasks import (
+    TaskError,
+    create_dataset_version,
+    freeze_dataset,
+    import_task,
+    unvalidated,
+    verify_dataset,
+)
+from agenteval.validation import failures, validate_task
 
 
 def _upgrade() -> int:
@@ -65,15 +75,87 @@ def _dataset_freeze(name: str) -> int:
     return 0
 
 
-def _dataset_verify(name: str) -> int:
+def _dataset_verify(name: str | None) -> int:
+    """Re-check the latest version of one dataset, or of every dataset: files, hash and validation evidence."""
+    failed = 0
     with session_scope() as session:
-        dataset = _latest(session, name)
-        problems = verify_dataset(dataset)
-        for problem in problems:
-            print(f"PROBLEM {problem}")
-        if not problems:
-            print(f"{dataset.name} v{dataset.version} verified: {dataset.integrity_hash}")
-    return 1 if problems else 0
+        names = [name] if name else session.scalars(select(DatasetVersion.name).distinct()).all()
+        if not names:
+            raise TaskError("there is no dataset to verify")
+        for dataset in (_latest(session, each) for each in sorted(names)):
+            missing = [
+                f"{task}: no passing validation of its current content"
+                for task in unvalidated(session, dataset)
+            ]
+            problems = verify_dataset(dataset) + missing
+            for problem in problems:
+                print(f"PROBLEM {dataset.name} v{dataset.version}: {problem}")
+            if not problems:
+                print(f"{dataset.name} v{dataset.version} verified: {dataset.integrity_hash}")
+            failed += bool(problems)
+    return 1 if failed else 0
+
+
+def _benchmark(name: str) -> Path:
+    """A benchmark folder (specs/, tasks/ and its source repositories), by path or by name in this repository."""
+    return Path(name) if Path(name).is_dir() else REPO_ROOT / name
+
+
+def _tasks_build(benchmark: str, ids: list[str], everything: bool, check: bool) -> int:
+    if bool(ids) == everything:
+        raise BuildError("name the tasks to build, or pass --all")
+    failed = 0
+    for report in build_benchmark(_benchmark(benchmark), ids, check_reproducible=check):
+        verdict = {None: "built", (): "built twice, identical content"}.get(report.differences)
+        if verdict is None:
+            failed += 1
+            verdict = "NOT REPRODUCIBLE, differs in: " + ", ".join(report.differences or ())
+        print(f"{report.id}: {verdict}")
+    return 1 if failed else 0
+
+
+def _tasks_validate(benchmark: str, ids: list[str], everything: bool) -> int:
+    """Run the upstream check and controls on built tasks and record each verdict. Needs Docker."""
+    if bool(ids) == everything:
+        raise BuildError("name the tasks to validate, or pass --all")
+    failed = 0
+    for spec_dir in spec_dirs(_benchmark(benchmark), ids):
+        with session_scope() as session:  # one transaction per task: a late failure keeps earlier evidence
+            results = validate_task(session, _benchmark(benchmark) / "tasks" / spec_dir.name)
+        for result in results:
+            count = f" ({len(result.report['controls'])} controls)" if "controls" in result.report else ""
+            print(f"{spec_dir.name}: {result.kind} {'ok' if result.ok else 'FAILED'}{count}")
+            for failure in failures(result):
+                print(f"  {failure}")
+        failed += not all(result.ok for result in results) or len(results) < 2
+    return 1 if failed else 0
+
+
+def _repo_import(source: str, name: str | None) -> int:
+    """Mirror a repository into the store, read-only, and print what its files say about it."""
+    with session_scope() as session:
+        repository = import_repository(session, source, name, get_settings())
+        stored = profile_repository(session, repository)
+        print(
+            f"repository {repository.name} at {repository.head_commit or 'no commit'}: {repository.store_path}"
+        )
+        if stored:
+            profile = stored.profile
+            print("languages: " + ", ".join(language["name"] for language in profile["languages"]))
+            print("test frameworks: " + ", ".join(entry["name"] for entry in profile["test_frameworks"]))
+            print("test commands: " + "; ".join(entry["command"] for entry in profile["commands"]["test"]))
+            print("instruction files: " + ", ".join(entry["path"] for entry in profile["instruction_files"]))
+            print(f"fix-commit candidates: {len(stored.fix_candidates)}")
+    return 0
+
+
+def _repo_list() -> int:
+    with session_scope() as session:
+        for repository in session.scalars(select(Repository).order_by(Repository.name)):
+            print(
+                f"{repository.name}\t{repository.source_kind}\t{repository.head_commit}\t{repository.source}"
+            )
+    return 0
 
 
 def _api(port: int) -> int:
@@ -97,6 +179,33 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("db", help="database migrations").add_argument("action", choices=["upgrade"])
     commands.add_parser("seed", help="record the built-in reference and fixture agents")
+    repo = commands.add_parser("repo", help="import repositories read-only and profile them").add_subparsers(
+        dest="action", required=True
+    )
+    repo_import = repo.add_parser(
+        "import", help="mirror a local folder or an https://github.com/owner/name address"
+    )
+    repo_import.add_argument("source")
+    repo_import.add_argument("--name", help="defaults to the last part of the source")
+    repo.add_parser("list", help="imported repositories")
+    tasks = commands.add_parser("tasks", help="build tasks from specs").add_subparsers(
+        dest="action", required=True
+    )
+    build = tasks.add_parser("build", help="generate <benchmark>/tasks/<id> from <benchmark>/specs/<id>")
+    build.add_argument("benchmark", help="a benchmark folder, such as demo")
+    build.add_argument("ids", nargs="*", help="task ids; omit and pass --all for every spec")
+    build.add_argument("--all", action="store_true", dest="everything")
+    validate = tasks.add_parser(
+        "validate", help="run the upstream check and controls on built tasks (Docker)"
+    )
+    validate.add_argument("benchmark")
+    validate.add_argument("ids", nargs="*")
+    validate.add_argument("--all", action="store_true", dest="everything")
+    build.add_argument(
+        "--check-reproducible",
+        action="store_true",
+        help="build twice from two copies of the source and compare",
+    )
     dataset = commands.add_parser("dataset", help="import, freeze and verify datasets").add_subparsers(
         dest="action", required=True
     )
@@ -104,7 +213,11 @@ def main(argv: list[str] | None = None) -> int:
     importer.add_argument("tasks_dir", type=Path)
     importer.add_argument("--name", required=True)
     dataset.add_parser("freeze", help="freeze the latest version").add_argument("name")
-    dataset.add_parser("verify", help="re-check a version's files and hash").add_argument("name")
+    verify = dataset.add_parser("verify", help="re-check files, hash and validation evidence")
+    verify.add_argument("name", nargs="?")
+    verify.add_argument(
+        "--all", action="store_true", dest="everything", help="every dataset's latest version"
+    )
     commands.add_parser("api", help="run the control plane").add_argument("--port", type=int, default=8000)
     commands.add_parser("worker", help="run the worker")
     args = parser.parse_args(argv)
@@ -116,17 +229,27 @@ def main(argv: list[str] | None = None) -> int:
                 return _upgrade()
             case "seed":
                 return _seed()
+            case "repo" if args.action == "import":
+                return _repo_import(args.source, args.name)
+            case "repo":
+                return _repo_list()
+            case "tasks" if args.action == "build":
+                return _tasks_build(args.benchmark, args.ids, args.everything, args.check_reproducible)
+            case "tasks":
+                return _tasks_validate(args.benchmark, args.ids, args.everything)
             case "dataset" if args.action == "import":
                 return _dataset_import(args.tasks_dir, args.name)
             case "dataset" if args.action == "freeze":
                 return _dataset_freeze(args.name)
             case "dataset":
+                if bool(args.name) == args.everything:
+                    raise TaskError("name the dataset to verify, or pass --all")
                 return _dataset_verify(args.name)
             case "api":
                 return _api(args.port)
             case _:
                 return _worker()
-    except TaskError as problem:
+    except (TaskError, BuildError, RepoError) as problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
 

@@ -1,0 +1,26 @@
+diff --git a/ledgerly/export.py b/ledgerly/export.py
+index a5f2c5c3743f4a918e06db11c7d1be23662be395..65fba6a442d235391b3842f69195468b46b7dc38 100644
+--- a/ledgerly/export.py
++++ b/ledgerly/export.py
+@@ -1,5 +1,8 @@
+ """CSV export of ledger transactions."""
+ 
++import csv
++import io
++
+ from .ledger import Ledger
+ 
+ HEADER = "id,account,amount,memo"
+@@ -7,7 +10,9 @@ HEADER = "id,account,amount,memo"
+ 
+ def to_csv(ledger: Ledger, account=None) -> str:
+     """The header line, then one line per transaction, oldest first. Every line ends with a newline."""
+-    rows = [HEADER]
++    out = io.StringIO()
++    writer = csv.writer(out, lineterminator="\n", quoting=csv.QUOTE_ALL)
++    writer.writerow(HEADER.split(","))
+     for transaction in ledger.transactions(account):
+-        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))
+-    return "\n".join(rows) + "\n"
++        writer.writerow([transaction.id, transaction.account, str(transaction.amount), transaction.memo])
++    return out.getvalue()

@@ -1,0 +1,21 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index ac0220ddecd4f1ba757514e6e244127f832e3656..e75162ba89981658b5b7b2acd9db42e1cf0efa21 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -62,7 +62,7 @@ class Ledger:
+     def pay(self, invoice, payment_id, amount, date=None) -> Transaction:
+         """Record money received against an invoice."""
+         return self.post(
+-            payment_id, "receivable:" + invoice.customer, -round_cents(amount), "payment " + invoice.number, date
++            payment_id, "receivable:" + invoice.customer, round_cents(amount), "payment " + invoice.number, date
+         )
+ 
+     def outstanding(self, invoice) -> Decimal:
+@@ -70,6 +70,6 @@ class Ledger:
+         payments = (
+             -t.amount
+             for t in self.transactions("receivable:" + invoice.customer)
+-            if t.memo.startswith("payment ")
++            if t.memo == "payment " + invoice.number
+         )
+         return invoice.total() - sum(payments, ZERO)

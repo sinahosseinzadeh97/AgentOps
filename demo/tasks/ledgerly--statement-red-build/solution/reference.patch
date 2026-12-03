@@ -1,0 +1,13 @@
+diff --git a/ledgerly/statement.py b/ledgerly/statement.py
+index dbdd93c0f39a92e5d4687b25203b188cf675c2d4..d8f84728ea1c9c32936688faeb6ee19458a3b27f 100644
+--- a/ledgerly/statement.py
++++ b/ledgerly/statement.py
+@@ -19,7 +19,7 @@ class StatementLine:
+ def opening_balance(ledger: Ledger, account, start) -> Decimal:
+     """The account's balance when the period starts: everything dated before `start`."""
+     dated = (t for t in ledger.transactions(account) if t.date is not None)
+-    return sum((t.amount for t in dated if t.date <= start), ZERO)
++    return sum((t.amount for t in dated if t.date < start), ZERO)
+ 
+ 
+ def statement(ledger: Ledger, account, start, end) -> list:

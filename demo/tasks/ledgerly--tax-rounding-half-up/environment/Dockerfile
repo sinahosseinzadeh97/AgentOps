@@ -15,6 +15,8 @@ RUN git clone -b main /tmp/repo.bundle /app \
     && chown -R coder:coder /app
 WORKDIR /app
 
-# Leak guard: the build fails if the start commit is not HEAD or the real fix is reachable.
+# Leak guard: the build fails unless HEAD is the start commit, and fails if the real fix
+# or a hidden test file is anywhere in the workspace's git objects.
 RUN test "$(git -C /app rev-parse HEAD)" = 06bac667477da050e2e2536cf36e827ff33ee5fb \
-    && ! git -C /app cat-file -e f8e08bfbae90fe913e1aefa7c041a1b2d8db9544
+    && ! git -C /app cat-file -e f8e08bfbae90fe913e1aefa7c041a1b2d8db9544 \
+    && ! git -C /app cat-file -e 9d4c8b69337b5a66180273503396bb1d379a4584

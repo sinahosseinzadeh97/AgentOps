@@ -19,7 +19,14 @@ from agenteval.harbor import HarborRunner, TrialOutcome
 from agenteval.models import AgentConfig, Attempt, DatasetVersion, Experiment, Job, TaskVersion
 from agenteval.queue import claim, enqueue
 from agenteval.states import InvalidTransition, transition
-from agenteval.tasks import create_dataset_version, dir_digest, freeze_dataset, import_task, verify_dataset
+from agenteval.tasks import (
+    TaskError,
+    create_dataset_version,
+    dir_digest,
+    freeze_dataset,
+    import_task,
+    verify_dataset,
+)
 from agenteval.worker import MAX_TRIES, job_name, reconcile, record, task_problem
 from agenteval.worker import run as run_worker
 
@@ -357,7 +364,7 @@ def test_a_failed_copy_leaves_nothing_behind_that_blocks_the_next_import(
         return result
 
     monkeypatch.setattr(shutil, "copytree", interrupted)
-    with pytest.raises(OSError, match="disk full"):
+    with pytest.raises(TaskError, match="disk full"):  # a refusal with its reason, not a crash
         import_task(session, source, get_settings())
     monkeypatch.setattr(shutil, "copytree", real_copytree)
     assert import_task(session, source, get_settings()).digest == dir_digest(source)

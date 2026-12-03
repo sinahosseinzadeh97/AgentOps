@@ -1,0 +1,85 @@
+# Built into demo/tasks/ledgerly--transfer-of-nothing by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "bc76ebc3fa5d87519570ae12a01fcfbabe23c110"
+fix_commit = "80983125243ab98c66bfe590e7d951b0d45cf94f"
+split = "held-out"
+category = "validation-gap"
+synthetic = true
+tags = ["input-validation", "atomicity"]
+behavior = "Ledger.transfer refuses an amount that is zero or negative after rounding with ValueError and posts nothing when it refuses; positive transfers work as before."
+criterion = "A hidden unittest module passes: a transfer of -50.00, 0, 0.00 or 0.004 raises ValueError; after a refused transfer the ledger holds only what it held before and both balances are unchanged; the id of a refused transfer can be used again; a transfer of 0.01 goes through."
+hidden_tests = ["tests/test_transfer_amount.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct design: a small helper that refuses the amount before anything is posted.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+class Ledger:
+'''
+replace = '''
+def _positive(amount):
+    """Refuse an amount that is zero or negative."""
+    if amount.is_zero() or amount.is_signed():
+        raise ValueError("a transfer moves a positive amount")
+    return amount
+
+
+class Ledger:
+'''
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        amount = round_cents(amount)
+        debit = self.post('''
+replace = '''
+        amount = _positive(round_cents(amount))
+        debit = self.post('''
+
+# Refuses the negative transfer that was reported; a transfer of zero still goes through.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        amount = round_cents(amount)
+        debit = self.post('''
+replace = '''
+        amount = round_cents(amount)
+        if amount < 0:
+            raise ValueError("a transfer cannot be negative")
+        debit = self.post('''
+
+# Checks the amount after the first half of the transfer is already in the ledger.
+[[controls]]
+id = "partial-write"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = '''
+        debit = self.post(id + ":out", source, -amount, memo, date)
+'''
+replace = '''
+        debit = self.post(id + ":out", source, -amount, memo, date)
+        if amount <= 0:
+            raise ValueError("a transfer moves a positive amount")
+'''
+
+# The real fix, plus the two halves of a transfer renamed: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/ledger.py"
+find = 'id + ":out"'
+replace = 'id + ":debit"'

@@ -1,6 +1,7 @@
 # ADR 0005: Synchronous API endpoints share one service layer with the worker
 
-Date: 2026-12-03. Status: **proposed; departs from a house rule, Sina to confirm.**
+Date: 2026-12-03. Status: accepted on 2026-12-03. It departs from a house rule, so the
+decision was Sina's; he delegated it, and the recommendation below was kept.
 
 ## Context
 

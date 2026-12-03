@@ -1,0 +1,26 @@
+diff --git a/ledgerly/export.py b/ledgerly/export.py
+index a5f2c5c3743f4a918e06db11c7d1be23662be395..85ada14ba6f7a8235d79dbc8845f4ad30b2912b3 100644
+--- a/ledgerly/export.py
++++ b/ledgerly/export.py
+@@ -3,11 +3,20 @@
+ from .ledger import Ledger
+ 
+ HEADER = "id,account,amount,memo"
++SPECIAL = (",", '"', "\n", "\r")
++
++
++def _field(value) -> str:
++    """Quote a value only when it needs it, doubling inner quotes."""
++    if any(character in value for character in SPECIAL):
++        return '"' + value.replace('"', '""') + '"'
++    return value
+ 
+ 
+ def to_csv(ledger: Ledger, account=None) -> str:
+     """The header line, then one line per transaction, oldest first. Every line ends with a newline."""
+     rows = [HEADER]
+     for transaction in ledger.transactions(account):
+-        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))
++        fields = [transaction.id, transaction.account, str(transaction.amount), transaction.memo]
++        rows.append(",".join(_field(value) for value in fields))
+     return "\n".join(rows) + "\n"

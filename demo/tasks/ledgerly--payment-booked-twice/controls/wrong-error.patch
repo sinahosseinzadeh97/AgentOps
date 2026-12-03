@@ -1,0 +1,13 @@
+diff --git a/ledgerly/ledger.py b/ledgerly/ledger.py
+index fca7382b9ea6c08bec3034fe5981cca4092d5241..313b76b89cc4b974b985b68ed0781b0ac4dffa95 100644
+--- a/ledgerly/ledger.py
++++ b/ledgerly/ledger.py
+@@ -27,6 +27,8 @@ class Ledger:
+         self._by_account = {}  # account -> {transaction id: transaction}
+ 
+     def post(self, id, account, amount, memo="", date=None) -> Transaction:
++        if any(id in entries for name, entries in self._by_account.items() if name != account):
++            raise ValueError("transaction id already used on another account: " + id)
+         account_entries = self._by_account.setdefault(account, {})
+         if id in account_entries:
+             raise DuplicateTransaction(id)

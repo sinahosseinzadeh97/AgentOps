@@ -1,0 +1,5 @@
+2026-03-16T09:40:00+00:00
+Include the last day of the period in a statement
+
+The end of the period was compared with <, so a transaction dated on the
+last day was left out and the closing balance was short.

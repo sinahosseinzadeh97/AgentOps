@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from sqlalchemy import BigInteger, ForeignKey, Numeric, Text
+from sqlalchemy import BigInteger, ForeignKey, Identity, Numeric, Text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -40,6 +40,47 @@ class TaskVersion(Base):
     path: Mapped[str]
     evaluators: Mapped[list[Any]]
     primary_evaluator: Mapped[str]
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = _created()
+
+
+class TaskValidation(Base):
+    """One checker's verdict on one task content. Append-only; the newest row per kind decides."""
+
+    __tablename__ = "task_validation"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    task_key: Mapped[str]
+    digest: Mapped[str]
+    kind: Mapped[str]
+    ok: Mapped[bool]
+    report: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = _created()
+
+
+class Repository(Base):
+    """A git repository mirrored read-only into the managed store. Its code is never executed."""
+
+    __tablename__ = "repository"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    source_kind: Mapped[str]
+    source: Mapped[str]
+    store_path: Mapped[str]
+    head_commit: Mapped[str | None]
+    default_branch: Mapped[str | None]
+    imported_at: Mapped[datetime] = _created()
+    profiles: Mapped[list[RepoProfile]] = relationship(cascade="all, delete-orphan")
+
+
+class RepoProfile(Base):
+    """What one profiler version read from one commit. Rows never change (database trigger)."""
+
+    __tablename__ = "repo_profile"
+    repository_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repository.id"), primary_key=True)
+    commit_id: Mapped[str] = mapped_column(primary_key=True)
+    profiler_version: Mapped[int] = mapped_column(primary_key=True)
+    profile: Mapped[dict[str, Any]]
+    fix_candidates: Mapped[list[Any]]
     created_at: Mapped[datetime] = _created()
 
 

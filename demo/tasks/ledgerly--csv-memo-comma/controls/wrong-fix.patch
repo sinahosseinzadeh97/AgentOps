@@ -1,0 +1,12 @@
+diff --git a/ledgerly/export.py b/ledgerly/export.py
+index a5f2c5c3743f4a918e06db11c7d1be23662be395..b91942fce2b36dd06f41890aa64501c76b4e83e9 100644
+--- a/ledgerly/export.py
++++ b/ledgerly/export.py
+@@ -9,5 +9,6 @@ def to_csv(ledger: Ledger, account=None) -> str:
+     """The header line, then one line per transaction, oldest first. Every line ends with a newline."""
+     rows = [HEADER]
+     for transaction in ledger.transactions(account):
+-        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), transaction.memo]))
++        memo = '"' + transaction.memo + '"' if "," in transaction.memo else transaction.memo
++        rows.append(",".join([transaction.id, transaction.account, str(transaction.amount), memo]))
+     return "\n".join(rows) + "\n"

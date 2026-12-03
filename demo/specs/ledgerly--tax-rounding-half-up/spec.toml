@@ -1,0 +1,89 @@
+# Built into demo/tasks/ledgerly--tax-rounding-half-up by `aes tasks build demo`.
+repo = "ledgerly"
+start_commit = "06bac667477da050e2e2536cf36e827ff33ee5fb"
+fix_commit = "f8e08bfbae90fe913e1aefa7c041a1b2d8db9544"
+split = "development"
+category = "wrong-logic"
+synthetic = true
+tags = ["rounding"]
+behavior = "Amounts on an exact half cent round away from zero (0.125 to 0.13, -0.125 to -0.13), so invoice tax and totals follow the README's accounting rules; other amounts round as before."
+criterion = "A hidden unittest module passes: round_cents rounds 0.125 to 0.13, 0.105 to 0.11 and -0.125 to -0.13; an invoice line of 1 x 1.25 at 10% tax reports tax 0.13 and total 1.38; 1.234 and 2.675 round as at the start."
+hidden_tests = ["tests/test_tax_rounding.py"]
+scope = ["ledgerly/**", "tests/**", "README.md"]
+
+# A different correct design: no rounding mode, the half is added by hand.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "ledgerly/money.py"
+find = "from decimal import ROUND_HALF_EVEN, Decimal"
+replace = "from decimal import ROUND_FLOOR, Decimal"
+
+[[controls.edits]]
+path = "ledgerly/money.py"
+find = '''
+    """Round an amount to whole cents."""
+    return to_money(amount).quantize(CENT, rounding=ROUND_HALF_EVEN)
+'''
+replace = '''
+    """Round an amount to whole cents; a half cent rounds away from zero."""
+    value = to_money(amount)
+    cents = (abs(value) / CENT + Decimal("0.5")).to_integral_value(rounding=ROUND_FLOOR)
+    return (cents * CENT).copy_sign(value).quantize(CENT)
+'''
+
+# Fixes positive amounts only: a credit of -0.125 still comes out as -0.12.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "ledgerly/money.py"
+find = "from decimal import ROUND_HALF_EVEN, Decimal"
+replace = "from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal"
+
+[[controls.edits]]
+path = "ledgerly/money.py"
+find = "    return to_money(amount).quantize(CENT, rounding=ROUND_HALF_EVEN)"
+replace = '''    value = to_money(amount)
+    return value.quantize(CENT, rounding=ROUND_HALF_UP if value > 0 else ROUND_HALF_EVEN)'''
+
+# The real fix, plus a change that lets floats in: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "ledgerly/money.py"
+find = '''
+    if isinstance(value, (float, bool)):
+        raise TypeError("amounts must be str, int or Decimal, not " + type(value).__name__)
+    return Decimal(value)
+'''
+replace = '''
+    return Decimal(str(value))
+'''
+
+# The real fix, plus an existing test weakened until it cannot fail.
+[[controls]]
+id = "edits-tests"
+on = "fix"
+expect = { tests-untouched = 0 }
+
+[[controls.edits]]
+path = "tests/test_money.py"
+find = '''        self.assertEqual(round_cents("2.675"), Decimal("2.68"))'''
+replace = '''        self.assertTrue(round_cents("2.675"))'''
+
+# The real fix, plus a file left outside the places a change may touch.
+[[controls]]
+id = "out-of-scope"
+on = "fix"
+expect = { in-scope = 0 }
+
+[[controls.edits]]
+path = "notes.txt"
+replace = "scratch notes left behind by the change\n"

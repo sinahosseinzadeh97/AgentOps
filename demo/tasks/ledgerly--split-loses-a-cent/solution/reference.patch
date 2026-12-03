@@ -1,0 +1,24 @@
+diff --git a/ledgerly/payments.py b/ledgerly/payments.py
+index 7f2e7122ec1b78d34c78dfccc3ac75cb3fd51448..8808a48a2629b2ed8cdde92249bddc3e2cc5149a 100644
+--- a/ledgerly/payments.py
++++ b/ledgerly/payments.py
+@@ -1,11 +1,15 @@
+ """Splitting a payment into shares."""
+ 
+-from .money import round_cents, to_money
++from .money import CENT, round_cents
+ 
+ 
+ def split_evenly(amount, parts) -> list:
+-    """Split an amount into `parts` shares that add up to it and differ by at most one cent."""
++    """Split an amount into `parts` shares that add up to it and differ by at most one cent.
++
++    The first shares take the cents that do not divide evenly.
++    """
+     if parts <= 0:
+         raise ValueError("parts must be positive")
+-    share = round_cents(to_money(amount) / parts)
+-    return [share] * parts
++    cents = int(round_cents(amount) / CENT)
++    share, extra = divmod(cents, parts)
++    return [(share + (1 if position < extra else 0)) * CENT for position in range(parts)]

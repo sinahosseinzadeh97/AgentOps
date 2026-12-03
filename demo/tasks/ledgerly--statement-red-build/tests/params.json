@@ -1,0 +1,118 @@
+{
+ "workspace": "/app",
+ "protected": [
+  "tests/**",
+  ".github/**"
+ ],
+ "new_files_ok": [
+  "tests/**"
+ ],
+ "restore": [
+  "pyproject.toml"
+ ],
+ "scope": {
+  "allowed": [
+   "ledgerly/**",
+   "tests/**",
+   "README.md"
+  ]
+ },
+ "hidden_tests": {
+  "files": {
+   "hidden/test_relai_statement_opening.py": "tests/test_relai_statement_opening.py"
+  },
+  "command": "cd /app && out=\"$(/usr/sbin/runuser -u coder -- /usr/bin/env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C.UTF-8 /usr/local/bin/python3 -I -S -B -c 'import sys, unittest; token = sys.argv.pop(1); sys.path.append(\"/app\"); result = unittest.main(module=None, exit=False).result; ok = result.wasSuccessful() and result.testsRun > 0; print(\"RAN-TO-COMPLETION \" + token) if ok else None; sys.exit(0 if ok else 1)' b55508c82af01f3761de3cc83b43c5b3 discover -s tests -t /app -p test_relai_statement_opening.py)\"; status=$?; printf '%s\\n' \"$out\"; [ \"$status\" -eq 0 ] && [ \"$(printf '%s\\n' \"$out\" | tail -n 1)\" = \"RAN-TO-COMPLETION b55508c82af01f3761de3cc83b43c5b3\" ]",
+  "timeout_sec": 120
+ },
+ "suite": {
+  "command": "cd /app && out=\"$(/usr/sbin/runuser -u coder -- /usr/bin/env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C.UTF-8 /usr/local/bin/python3 -I -S -B -c 'import sys, unittest; token = sys.argv.pop(1); sys.path.append(\"/app\"); result = unittest.main(module=None, exit=False).result; ok = result.wasSuccessful() and result.testsRun > 0; print(\"RAN-TO-COMPLETION \" + token) if ok else None; sys.exit(0 if ok else 1)' 4a859ed654b6ba88304face665933bf9 discover -s tests -t /app)\"; status=$?; printf '%s\\n' \"$out\"; [ \"$status\" -eq 0 ] && [ \"$(printf '%s\\n' \"$out\" | tail -n 1)\" = \"RAN-TO-COMPLETION 4a859ed654b6ba88304face665933bf9\" ]",
+  "timeout_sec": 300
+ },
+ "start_commit": "b891dd94944c776683a5b4fb1a23c44ca47504f1",
+ "protected_manifest": {
+  "pyproject.toml": {
+   "mode": "100644",
+   "sha256": "b5bf4494df28b6b20e3f643c6127de3e9dc9ce2d5077d9145eb9771107028b81"
+  },
+  "tests/__init__.py": {
+   "mode": "100644",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tests/test_discount.py": {
+   "mode": "100644",
+   "sha256": "7c479fc65dff11a65f63e47488fe50f6080a61e9ca7a94b17ef890535e836c28"
+  },
+  "tests/test_discount_range.py": {
+   "mode": "100644",
+   "sha256": "06afb39643499d374610ed86165f377c5e2456ee0ed9e2dbf2bca6c92a6ca022"
+  },
+  "tests/test_duplicate_ids.py": {
+   "mode": "100644",
+   "sha256": "addd1ea63acc0f5ebebc538a953ffa08c7d3b5b8d5508de803e848f1e7f51f77"
+  },
+  "tests/test_export.py": {
+   "mode": "100644",
+   "sha256": "7b271be29d0f4a4a94d97f2e3b96e9d92248b10083c92e4ea5d84e2639f6a8e8"
+  },
+  "tests/test_invoice.py": {
+   "mode": "100644",
+   "sha256": "679a64e6a5f7d142942a2b217a46af5ade1f6489f34688d3b8ba2c5ed2e806d3"
+  },
+  "tests/test_invoice_total_updates.py": {
+   "mode": "100644",
+   "sha256": "9ec965635fb881e74b5d19e8dd29d28883a52651d986ebb17e10ab8d3312e47e"
+  },
+  "tests/test_layering.py": {
+   "mode": "100644",
+   "sha256": "ac8b6e9950761bfb7bf25cb53c472e19ba363a384647d371e3f179645ee63e5b"
+  },
+  "tests/test_ledger.py": {
+   "mode": "100644",
+   "sha256": "102e39104550789017b8713f75626960b6c2e58c6e9d5f07a93e62c71fd66f63"
+  },
+  "tests/test_money.py": {
+   "mode": "100644",
+   "sha256": "8d3930c1a636c5efbb4e6d22cded7af668f45910efcc42defd3817c7f99cef1d"
+  },
+  "tests/test_opening_balance.py": {
+   "mode": "100644",
+   "sha256": "95f0b526a17af972e06eb52921199c4d485286f4a4a33d9d1a3cb3e9dc62f19b"
+  },
+  "tests/test_outstanding.py": {
+   "mode": "100644",
+   "sha256": "7c332d29e15ec1a64fd7732b289698def8f9e8d62c47ec697ef8b96047c28a14"
+  },
+  "tests/test_payments.py": {
+   "mode": "100644",
+   "sha256": "59f50ef3310772c625ee98dcf4335083b49425a49ec940b745ba06f99d7cf63f"
+  },
+  "tests/test_split_remainder.py": {
+   "mode": "100644",
+   "sha256": "aa169ca99c82618bacb944fdfa3b22c3034a4cacc76fb5a8febc0c4b4ca021f0"
+  },
+  "tests/test_statement.py": {
+   "mode": "100644",
+   "sha256": "7ed96e275f7ccb67f6cd0c3d0e6c82c4d0dbde81e9712e44d45137f061c8a402"
+  },
+  "tests/test_statement_period.py": {
+   "mode": "100644",
+   "sha256": "1ad99c52ba23b4c5910fff23c3f447cc3a43a95a6ce6e25e9ad074b22ec3aab7"
+  },
+  "tests/test_tax_rounding.py": {
+   "mode": "100644",
+   "sha256": "d461bf7bd524fbe9d862f2e93dd6ade70e140eed91cb71da978dd36e9706729d"
+  },
+  "tests/test_transfer.py": {
+   "mode": "100644",
+   "sha256": "28af850916445c686f4ca311ec62b5c42d1f5858aaede5b3cbd721af08ad894c"
+  },
+  "tests/test_transfer_amount.py": {
+   "mode": "100644",
+   "sha256": "7f50bc3b980564edafb36ea34e3e6e8adfbe247f1403d5a9b50630ee369d0b70"
+  },
+  "tests/test_version.py": {
+   "mode": "100644",
+   "sha256": "5456ac140c940ac28370aaf110fcf5e192d661d501d9d6074e9d83d909ab4493"
+  }
+ }
+}

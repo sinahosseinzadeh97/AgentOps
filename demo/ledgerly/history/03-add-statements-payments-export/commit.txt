@@ -1,0 +1,5 @@
+2026-03-09T10:15:00+00:00
+Add discounts, transfers, payments, statements and CSV export
+
+New modules with their tests, and the layering rules from AGENTS.md as a
+test so a wrong import fails the build.
