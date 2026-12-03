@@ -120,7 +120,8 @@ while leaving its Harbor process running.
   silently and a second worker could start.
 - The experiment detail response is not paginated.
 - M0 and M1 are committed on `main` (five commits, 2026-12-03). There is no
-  remote, and nothing has been pushed. M2 is on `m2-task-builder`, not committed.
+  remote, and nothing has been pushed. M2 is committed on `m2-task-builder`
+  (2026-12-03) and has not been merged into `main`.
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
