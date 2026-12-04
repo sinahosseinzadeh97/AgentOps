@@ -12,7 +12,14 @@ It uses Vite, React, TypeScript, Tailwind, and TanStack Query.
 | `shared/api.ts` | Requests, errors, pagination, readiness |
 | `shared/ui.tsx`, `shared/layout.tsx`, `shared/forms.tsx` | Shared presentation |
 | `shared/navigation.ts` | URL view and selection parameters, browser history |
-| `features/experiments/` | Experiments page, detail, form, typed API client |
+| `shared/agents.tsx`, `shared/agent-groups.ts` | Agent kind labels and separate model / reference tables |
+| `shared/metrics.tsx`, `shared/metric-definitions.ts` | Outcome and rate values, metric names and unavailable reasons |
+| `shared/evidence.tsx` | Plain-text evidence blocks, checks, artifacts and redaction counts |
+| `features/overview/` | State and evidence counts, recent experiments, rate explanations |
+| `features/attempts/` | Attempt summary, trace, diff, verifier and typed evidence client |
+| `features/failures/` | Failure labels, per-agent counts and recorded evidence |
+| `features/guardian/` | Policy versions, rules and recorded evaluations |
+| `features/experiments/` | Experiments page, comparison, attempts, form, typed API client and lifecycle stream |
 | `features/repositories/` | Repositories page, import form, intelligence, typed API client |
 | `features/datasets/` | Datasets page, detail, form, typed API client |
 | `features/builder/` | Builder page, spec detail, typed API client |
@@ -35,3 +42,4 @@ the default is `http://127.0.0.1:8000`.
 
 An unrecorded value is shown as unavailable, never as zero.
 A validation verdict is unavailable until its checker has run on that content.
+Evidence shown in the app is redacted by the backend before storage; the app renders it as plain text.

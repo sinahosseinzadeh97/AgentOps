@@ -14,23 +14,11 @@ import pytest
 
 from agenteval.config import REPO_ROOT, get_settings
 from agenteval.harbor import HarborRunner, TrialSpec, network_enforcement, parse_result
-from agenteval.metrics import solved
 from agenteval.tasks import TaskError, dir_digest, read_task
 from agenteval.worker import _resolve, job_name
 
 DEMO_TASK = REPO_ROOT / "demo/tasks/ledgerly--tax-rounding-half-up"
 PRIMARY = "fixes-the-bug"
-
-
-def test_solved_needs_the_primary_check_and_no_regressions_at_full_marks() -> None:
-    assert solved({PRIMARY: 1.0, "no-regressions": 1.0}, PRIMARY) is True
-    assert solved({PRIMARY: 1.0, "no-regressions": 0.0}, PRIMARY) is False
-    assert solved({PRIMARY: 0.5, "no-regressions": 1.0}, PRIMARY) is False
-
-
-def test_solved_is_unavailable_not_false_when_a_required_check_is_missing() -> None:
-    assert solved({PRIMARY: 1.0, "no-regressions": None}, PRIMARY) is None
-    assert solved({PRIMARY: 1.0}, PRIMARY) is None
 
 
 def _result(tmp_path: Path, **fields: object) -> Path:

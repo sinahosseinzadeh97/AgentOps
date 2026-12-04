@@ -8,6 +8,7 @@ import { useSelection } from '../../shared/navigation'
 import type { Experiment, ExperimentSummary } from './api'
 import { ExperimentDetail } from './ExperimentDetail'
 import { NewExperimentForm } from './NewExperimentForm'
+import { useExperimentEvents } from './live'
 import { Button, Notice, StateBadge } from '../../shared/ui'
 import { EmptyDetail, FeatureLayout, QueryContent } from '../../shared/layout'
 
@@ -63,6 +64,7 @@ function useExperimentPage() {
   })
   const datasets = useQuery({ queryKey: ['datasets'], queryFn: datasetsApi.datasets, enabled: isCreating })
   const agents = useQuery({ queryKey: ['agents'], queryFn: api.agents, enabled: isCreating })
+  const events = useExperimentEvents(selectedId ?? '', detail.data?.state === 'running')
 
   function accept(experiment: Experiment): void {
     queryClient.setQueryData(['experiment', experiment.id], experiment)
@@ -78,7 +80,7 @@ function useExperimentPage() {
   })
   const start = useMutation({ mutationFn: api.startExperiment, onSuccess: accept })
   const cancel = useMutation({ mutationFn: api.cancelExperiment, onSuccess: accept })
-  return { selectedId, select, isCreating, setIsCreating, experiments, detail, datasets, agents, create, start, cancel }
+  return { selectedId, select, isCreating, setIsCreating, experiments, detail, datasets, agents, create, start, cancel, events }
 }
 
 type ExperimentPageProps = { page: ReturnType<typeof useExperimentPage> }
@@ -123,6 +125,7 @@ function ExperimentContent({ page }: ExperimentPageProps) {
       {(experiment) => (
         <ExperimentDetail
           experiment={experiment}
+          events={page.events}
           isBusy={start.isPending || cancel.isPending}
           error={actionError ? errorMessage(actionError) : null}
           onStart={() => start.mutate(experiment.id)}

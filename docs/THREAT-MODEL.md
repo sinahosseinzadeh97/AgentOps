@@ -1,6 +1,6 @@
 # Threat model
 
-Version 2, after M2. Scope: a single-user, local-first tool on the developer's
+Version 3, after M3. Scope: a single-user, local-first tool on the developer's
 own machine. It is not a hosted or multi-tenant service.
 
 ## What is protected
@@ -8,8 +8,9 @@ own machine. It is not a hosted or multi-tenant service.
 - The host: files, credentials, SSH keys, the Docker daemon.
 - Evaluation integrity: hidden tests, reference fixes, scores, frozen datasets,
   and the validation evidence a dataset was frozen on.
-- Provider credentials and spend.
+- Provider credentials and spend, including a credential an agent prints into its own evidence.
 - Private repository content.
+- The evidence behind a score: once stored it is redacted, hashed, and served only as stored.
 
 ## Trust zones
 
@@ -20,6 +21,8 @@ own machine. It is not a hosted or multi-tenant service.
 | Worker (host process) | Trusted | The only component that talks to Docker; runs Harbor and the upstream checkers. |
 | Verifier (root, in the trial container, after the agent) | Trusted code in hostile surroundings | Restores protected files; runs workspace code only as the agent's user with a cleared environment. |
 | Trial container during the agent phase | Untrusted | The agent and the repository's code. |
+| Trial folder on the host (`.data/jobs/`) | **Untrusted data** | Whatever the trial left, copied out by Harbor as it is. Read once by the worker, never served. |
+| Artifact store (`.data/artifacts/`) | Trusted, redacted | The only evidence the API serves, each file under a recorded hash. |
 | Model providers | External | Receive prompts and whatever the agent sends. |
 
 ## Adversaries
@@ -29,6 +32,8 @@ own machine. It is not a hosted or multi-tenant service.
 3. **Task-author mistakes**: a leaked fix, or tests that pass without it.
 4. **A repository address that is not an address**: git accepts strings that name a
    command to run or that read as an option.
+5. **What a trial leaves behind**: the agent decides what its trajectory says, what its
+   diff contains and what sits in its log folder, and all of it is read on the host.
 
 Out of scope: a hostile local user, and kernel or VM escape exploits.
 
@@ -77,7 +82,28 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 | Validation is interrupted and leaves the checker building images | The checker's process group is stopped before cleanup runs | Tested |
 | A verdict is recorded for content that changed while the checker ran, or for a run that skipped controls | Both checkers compare the digest before and after; a controls record must name every declared control | Tested |
 | Prompt injection from repository content into judges | Content passed as data; validated structured output | Planned (M6) |
-| Secrets stored in traces | Redaction before storage | Planned (M3) |
+| An agent prints a credential, and it is stored or served with the evidence | Every artifact is redacted before it is written; derived records are computed from the redacted copy or redacted before storage; the API reads only the artifact store (ADR 0007) | Tested: planted secrets of ten kinds never reach the database, the store or a response, without containers and on a real trial |
+| A credential the worker holds is echoed without its name | The values of credential-named variables in the worker's environment are removed wherever they appear | Tested |
+| A credential travels in a file name instead of file content | Paths in change lists, labels and violations are redacted too | Tested |
+| A credential travels in an exception's text | A failed try's error text is redacted before it is stored | Tested |
+| Stored verifier output hands a later attempt the completion token | The task's tokens are removed from everything stored; the marker line never keeps a token | Tested |
+| Stored verifier output hands a later attempt the hidden tests' names and failures | Not removed: it is the evidence a person needs. It is reachable only through the API | Open for real agents: whether a trial under Harbor's network policy can reach the host's API is not tested. Agents with no network cannot (S1e) |
+| A link in the trial's log folder makes the worker copy a host file into the store | A link is refused, also when a folder above the file is the link; files are opened without following links | Tested |
+| A huge, deeply nested or malformed trajectory exhausts or crashes the worker | Size limits before reading (10 MiB, 5 MiB), a depth limit of 64, compact storage, a parser that fails closed, a reader that never raises on a malformed step | Tested. A 10 MiB file of empty objects, the worst case, still peaked at about 500 MB of memory for 4 seconds when measured here: stated |
+| A line of output is built to make a redaction pattern backtrack, so a worker slot hangs, and hangs again after every restart | Every pattern runs in one pass; no two unbounded repeats cover the same characters | Tested with the input built for each pattern (found by the independent review: 60 kB once took 12 seconds, growing with the square) |
+| One NUL or half a surrogate pair, anywhere an agent can write, makes all of an attempt's evidence unstorable | Replaced during redaction; artifacts, labels and policy results are stored in savepoints of their own | Tested (found by the independent review) |
+| An agent writes `[REDACTED:` in front of a secret so that it is taken for one already removed | Only one of our own markers, followed by nothing but punctuation, is left alone | Tested (found by the independent review) |
+| Evidence is swapped on disk after it was stored | A stored file is served only if its size and SHA-256 match the recorded row | Tested, including a link back to the raw file |
+| Evidence shown in the page runs as markup | The page renders evidence as text only | By construction; checked by reading the web source, not by an automated test |
+| Applying policies to an agent's diff runs its code, follows its links or writes outside a scratch folder | The diff is applied to a private index in a scratch repository with no working tree, hooks or configuration; source is parsed with `ast`, never imported (ADR 0009) | Tested (a path outside the repository is refused; a link is listed and not read; source that would leave a marker if run leaves none) |
+| An agent hides a violation from the policy rules | A computed import is reported as unreadable, an unparsable file is listed as skipped | Tested for those two. A name built at run time, `getattr` or `exec` is not seen: stated limit |
+| A newline in a file name, a form feed or vertical tab in a comment, or a link named like a module makes a rule look the other way | Paths are matched whole; lines are counted as Python counts them; a link or submodule is listed as unread; a Python shebang is read as Python | Tested (all three found by the independent review) |
+| A binary patch in the diff makes git inflate gigabytes | A diff carrying a binary patch is refused before git sees it; the verifier writes text diffs | Tested |
+| A file of repeated lines makes the line comparison take minutes | A changed file longer than 20,000 lines is listed as skipped | Tested for the limit |
+| A policy result that could not be computed reads as "no violations" | `unavailable` with the reason, never an empty list of violations | Tested |
+| The lifecycle file is used to inject events | It is written by our plugin inside Harbor's process on the host, in a folder no container mounts; every line is validated against a fixed set of events; relaying never raises | Tested for malformed and unknown lines |
+| An open event stream keeps polling after its page is closed | The stream ends when the connection does | Tested against a real server |
+| A task joins a dataset version while it is being frozen, so it is neither validated nor hashed | The membership trigger holds the version; a freeze waits for it or the insert is refused | Tested (the race was reproduced first) |
 | Command injection or path traversal through API input | Argument vectors, never shell strings; a `task:` path cannot leave the task folder; validated request bodies | Tested |
 | Dataset changed after freezing | Database triggers; files and hash re-verified when an experiment starts and before each trial launches | Tested |
 | Vendored upstream files drift | Recorded hashes and a test | Tested |
@@ -95,6 +121,14 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
   switched off together with the rest of the host's git configuration.
 - The profile and the fix-commit candidates are heuristics read from files and commit
   messages. They suggest; a person decides what becomes a task.
+- Redaction finds what is shaped like a secret or known to the worker to be one. A secret
+  that is encoded, split, or ordinary-looking and unknown is not found, and a lower-case
+  `password=...` in free text is left alone.
+- The raw trial folder stays on this machine's disk, unredacted, under `.data/jobs/`. It is
+  not served, and nothing removes it.
+- The Architecture Guardian is a linter over what an attempt changed. It does not stop
+  anything from running and does not change a score.
+- A failure label says which rule fired on recorded evidence. It is not a diagnosis.
 
 ## What a hosted deployment would need (not built)
 

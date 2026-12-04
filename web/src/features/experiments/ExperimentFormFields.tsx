@@ -1,6 +1,7 @@
 import type { Agent, Dataset } from './api'
 import { FIELD } from '../../shared/forms'
 import { Button } from '../../shared/ui'
+import { KindLabel } from '../../shared/agents'
 
 const SETUP_COMMANDS = [
   'uv run aes seed',
@@ -82,8 +83,9 @@ export function AgentChoices({ agents, agentIds, toggleAgent }: AgentChoicesProp
             onChange={() => toggleAgent(agent.id)}
           />
           <span>{agent.name}</span>
+          <KindLabel kind={agent.kind} />
           <span className="font-mono text-[11px] text-muted">
-            {agent.kind} · {agent.verification}
+            {agent.verification}
           </span>
         </label>
       ))}

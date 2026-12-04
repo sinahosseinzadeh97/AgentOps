@@ -2,7 +2,10 @@
 
 import os
 import shutil
+import socket
 import tempfile
+import threading
+import time
 
 TEST_DATABASE = "aes_test"
 os.environ["AES_DATABASE_URL"] = f"postgresql+psycopg://aes:aes@127.0.0.1:54329/{TEST_DATABASE}"
@@ -12,10 +15,12 @@ os.environ["AES_ALLOWED_HOSTS"] = "testserver,127.0.0.1,localhost"  # the test c
 from collections.abc import Iterator
 
 import pytest
+import uvicorn
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from agenteval.agents import seed_agents
+from agenteval.api import app
 from agenteval.cli import main as aes
 from agenteval.config import REPO_ROOT, get_settings
 from agenteval.db import get_engine, session_scope
@@ -25,6 +30,7 @@ from agenteval.validation import KINDS, Validation
 
 DEMO_TASK = REPO_ROOT / "demo/tasks/ledgerly--tax-rounding-half-up"
 TABLES = (
+    "attempt_event, policy_violation, policy_evaluation, policy_version, failure_label, artifact, "
     "job, evaluator_result, attempt, run, experiment, agent_config, "
     "dataset_version_task, dataset_version, task_version, task_validation, repo_profile, repository"
 )
@@ -46,6 +52,8 @@ def clean(database: None) -> None:
         connection.execute(text(f"TRUNCATE {TABLES} CASCADE"))
     # Mirrors are named, not content-addressed, so a leftover would block the next test's import.
     shutil.rmtree(get_settings().repo_store, ignore_errors=True)
+    # Artifacts belong to attempt rows that were just removed: what one test stored is not the next one's.
+    shutil.rmtree(get_settings().artifact_store, ignore_errors=True)
 
 
 @pytest.fixture
@@ -79,3 +87,21 @@ def agents(session: Session) -> dict[str, AgentConfig]:
     found = {agent.name: agent for agent in seed_agents(session)}
     session.commit()
     return found
+
+
+@pytest.fixture
+def served() -> Iterator[str]:
+    """The real API on a local port, for tests that read a response while it is still being written."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 30
+    while not server.started:
+        assert time.monotonic() < deadline, "the API did not start"
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join(timeout=30)

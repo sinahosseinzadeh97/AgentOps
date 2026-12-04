@@ -6,11 +6,14 @@ that measures, compares and improves the reliability of AI coding agents.
 > We do not build another AI coding assistant. We build the infrastructure that
 > measures, controls, compares and improves the reliability of AI coding assistants.
 
-**Status: M2 complete (datasets and the task builder).** Evaluation tasks are
-generated from small specs, proved on real containers before they can enter a
-frozen dataset, and run by the worker with the evidence behind each score kept.
-Repositories can be imported read-only and described from their files. Real
-agents (Codex, Claude Code) are not wired in yet.
+**Status: M3 complete (evidence, traces, failure analysis and the Architecture
+Guardian).** Evaluation tasks are generated from small specs and proved on real
+containers before they can enter a frozen dataset. Every attempt that ends
+leaves its evidence, redacted: the trajectory, the diff, the verifier's output,
+labels saying why it fell short, and the result of the repository's architecture
+rules. Merge-ready and trustworthy need judges, which do not exist yet, so they
+are shown as unavailable, never as zero. Real agents (Codex, Claude Code) are
+not wired in yet.
 [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) says what is
 implemented, tested, blocked and planned. Nothing here reports a result that was
 not produced by a command run in this repository.
@@ -19,13 +22,14 @@ not produced by a command run in this repository.
 
 | Path | What it is |
 |---|---|
-| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments. |
-| `web/` | The web app: experiments, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
+| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments, evidence ingest with redaction, failure rules, architecture policies. |
+| `web/` | The web app: overview, experiments, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
 | `tests/` | Unit, database and API tests, plus end-to-end tests that run real containers. |
 | `demo/ledgerly/` | A small invoice and ledger package. `build.sh` rebuilds its 17-commit git history with identical commit ids every time. |
 | `demo/specs/` | One small hand-written spec per task: two commits, the hidden tests, and the control changes. |
 | `demo/tasks/` | Eleven evaluation tasks generated from those specs, across six kinds of failure: seven for development, four held out. |
-| `harbor_ext/` | A deterministic fixture agent (every run labelled simulated) and Compose overlays that harden trial containers. |
+| `demo/policies/` | The demo repository's architecture policy: the rules its own `AGENTS.md` states. |
+| `harbor_ext/` | A deterministic fixture agent (every run labelled simulated), a plugin that reports a trial's phases, and Compose overlays that harden trial containers. |
 | `spikes/run_all.sh` | 25 checks against real containers: isolation, cancellation, tamper resistance. |
 | `third_party/relai/` | Unmodified upstream checkers and verifier (Apache-2.0). |
 
@@ -44,6 +48,7 @@ uv run aes tasks validate demo --all               # upstream check and every co
 uv run aes dataset import demo/tasks --name demo
 uv run aes dataset freeze demo                     # refused unless every task was validated
 uv run aes dataset verify --all
+uv run aes policy add demo/policies/ledgerly.toml  # the architecture rules applied to every attempt's diff
 ```
 
 To look at a repository of your own, read-only and without running anything in it:
@@ -68,7 +73,7 @@ them as reference or simulated.
 
 ```bash
 make test     # unit, database and API tests
-make e2e      # the whole pipeline, the fixture matrix, a killed worker and a cancellation, on real containers
+make e2e      # the whole pipeline, the fixture matrix, evidence and redaction, a killed worker and a cancellation, on real containers
 make spikes   # isolation, cancellation and tamper resistance
 ```
 

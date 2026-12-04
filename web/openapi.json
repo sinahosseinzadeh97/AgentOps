@@ -1,6 +1,32 @@
 {
  "components": {
   "schemas": {
+   "AgentFailures": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/AgentOut"
+     },
+     "ended": {
+      "description": "Attempts of this agent that finished or failed for good.",
+      "title": "Ended",
+      "type": "integer"
+     },
+     "labels": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Labels",
+      "type": "object"
+     }
+    },
+    "required": [
+     "agent",
+     "ended",
+     "labels"
+    ],
+    "title": "AgentFailures",
+    "type": "object"
+   },
    "AgentOut": {
     "properties": {
      "harbor_agent": {
@@ -13,6 +39,7 @@
       "type": "string"
      },
      "kind": {
+      "description": "reference, simulated or real. Only real agents call a model.",
       "title": "Kind",
       "type": "string"
      },
@@ -45,6 +72,336 @@
      "verification"
     ],
     "title": "AgentOut",
+    "type": "object"
+   },
+   "ArtifactContent": {
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "redactions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "How many secrets of each kind were removed before storage.",
+      "title": "Redactions",
+      "type": "object"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "status": {
+      "description": "stored, or unavailable with the reason.",
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "truncated": {
+      "title": "Truncated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "kind",
+     "status",
+     "reason",
+     "size_bytes",
+     "sha256",
+     "redactions",
+     "text",
+     "truncated"
+    ],
+    "title": "ArtifactContent",
+    "type": "object"
+   },
+   "ArtifactOut": {
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "redactions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "How many secrets of each kind were removed before storage.",
+      "title": "Redactions",
+      "type": "object"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "status": {
+      "description": "stored, or unavailable with the reason.",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "status",
+     "reason",
+     "size_bytes",
+     "sha256",
+     "redactions"
+    ],
+    "title": "ArtifactOut",
+    "type": "object"
+   },
+   "AttemptDetail": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/AgentOut"
+     },
+     "artifacts": {
+      "items": {
+       "$ref": "#/components/schemas/ArtifactOut"
+      },
+      "title": "Artifacts",
+      "type": "array"
+     },
+     "attempt_no": {
+      "title": "Attempt No",
+      "type": "integer"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/EventOut"
+      },
+      "title": "Events",
+      "type": "array"
+     },
+     "evidence_collected": {
+      "description": "False when the attempt has not ended, or collecting failed.",
+      "title": "Evidence Collected",
+      "type": "boolean"
+     },
+     "exception_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exception Type"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "experiment_name": {
+      "title": "Experiment Name",
+      "type": "string"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "labels": {
+      "items": {
+       "$ref": "#/components/schemas/LabelOut"
+      },
+      "title": "Labels",
+      "type": "array"
+     },
+     "metrics": {
+      "items": {
+       "$ref": "#/components/schemas/MetricOut"
+      },
+      "title": "Metrics",
+      "type": "array"
+     },
+     "network_enforcement": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Network Enforcement"
+     },
+     "policies": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyResultOut"
+      },
+      "title": "Policies",
+      "type": "array"
+     },
+     "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+     },
+     "scores": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "Scores",
+      "type": "object"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "task_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Category"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     },
+     "trajectory": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Counts taken at ingest; null without a trajectory.",
+      "title": "Trajectory"
+     },
+     "try_no": {
+      "title": "Try No",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "experiment_id",
+     "experiment_name",
+     "run_id",
+     "agent",
+     "task_key",
+     "task_category",
+     "attempt_no",
+     "state",
+     "try_no",
+     "network_enforcement",
+     "exception_type",
+     "scores",
+     "metrics",
+     "evidence_collected",
+     "artifacts",
+     "trajectory",
+     "labels",
+     "policies",
+     "events",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "AttemptDetail",
     "type": "object"
    },
    "AttemptOut": {
@@ -91,6 +448,14 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "metrics": {
+      "description": "solved, merge-ready and trustworthy, each with its reason.",
+      "items": {
+       "$ref": "#/components/schemas/MetricOut"
+      },
+      "title": "Metrics",
+      "type": "array"
      },
      "n_input_tokens": {
       "anyOf": [
@@ -187,6 +552,7 @@
      "exception_type",
      "scores",
      "solved",
+     "metrics",
      "cost_usd",
      "n_input_tokens",
      "n_output_tokens",
@@ -194,6 +560,104 @@
      "finished_at"
     ],
     "title": "AttemptOut",
+    "type": "object"
+   },
+   "AttemptValue": {
+    "properties": {
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "attempt_no": {
+      "title": "Attempt No",
+      "type": "integer"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "task_key",
+     "attempt_no",
+     "value",
+     "reason"
+    ],
+    "title": "AttemptValue",
+    "type": "object"
+   },
+   "CheckOut": {
+    "properties": {
+     "evaluator_id": {
+      "title": "Evaluator Id",
+      "type": "string"
+     },
+     "feedback": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What the verifier wrote about this check, redacted.",
+      "title": "Feedback"
+     },
+     "kind": {
+      "description": "code or judge.",
+      "title": "Kind",
+      "type": "string"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "status": {
+      "description": "scored, missing (the verifier recorded none) or not-run (no judge yet).",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "evaluator_id",
+     "kind",
+     "score",
+     "status",
+     "feedback"
+    ],
+    "title": "CheckOut",
     "type": "object"
    },
    "Command": {
@@ -504,6 +968,41 @@
     "title": "ErrorResponse",
     "type": "object"
    },
+   "EventOut": {
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "event": {
+      "title": "Event",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "try_no": {
+      "title": "Try No",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "attempt_id",
+     "try_no",
+     "event",
+     "at"
+    ],
+    "title": "EventOut",
+    "type": "object"
+   },
    "Evidence": {
     "properties": {
      "evidence": {
@@ -520,6 +1019,40 @@
      "evidence"
     ],
     "title": "Evidence",
+    "type": "object"
+   },
+   "EvidenceCounts": {
+    "properties": {
+     "labelled_attempts": {
+      "title": "Labelled Attempts",
+      "type": "integer"
+     },
+     "policy_evaluations": {
+      "title": "Policy Evaluations",
+      "type": "integer"
+     },
+     "policy_evaluations_unavailable": {
+      "title": "Policy Evaluations Unavailable",
+      "type": "integer"
+     },
+     "trajectories": {
+      "description": "Attempts with a stored trajectory.",
+      "title": "Trajectories",
+      "type": "integer"
+     },
+     "violations": {
+      "title": "Violations",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trajectories",
+     "labelled_attempts",
+     "policy_evaluations",
+     "policy_evaluations_unavailable",
+     "violations"
+    ],
+    "title": "EvidenceCounts",
     "type": "object"
    },
    "ExperimentCreate": {
@@ -560,6 +1093,54 @@
      "agent_config_ids"
     ],
     "title": "ExperimentCreate",
+    "type": "object"
+   },
+   "ExperimentMetrics": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "dataset_name": {
+      "title": "Dataset Name",
+      "type": "string"
+     },
+     "dataset_version": {
+      "title": "Dataset Version",
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "runs": {
+      "items": {
+       "$ref": "#/components/schemas/RunMetrics"
+      },
+      "title": "Runs",
+      "type": "array"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "state",
+     "dataset_name",
+     "dataset_version",
+     "created_at",
+     "runs"
+    ],
+    "title": "ExperimentMetrics",
     "type": "object"
    },
    "ExperimentOut": {
@@ -712,6 +1293,180 @@
     "title": "ExperimentSummary",
     "type": "object"
    },
+   "Explanation": {
+    "properties": {
+     "artifacts": {
+      "description": "The stored evidence those results rest on.",
+      "items": {
+       "$ref": "#/components/schemas/ArtifactOut"
+      },
+      "title": "Artifacts",
+      "type": "array"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "evaluators": {
+      "description": "Every evaluator result the definition reads.",
+      "items": {
+       "$ref": "#/components/schemas/CheckOut"
+      },
+      "title": "Evaluators",
+      "type": "array"
+     },
+     "evidence_collected": {
+      "title": "Evidence Collected",
+      "type": "boolean"
+     },
+     "metric": {
+      "title": "Metric",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the value is unavailable.",
+      "title": "Reason"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "metric",
+     "value",
+     "reason",
+     "definition",
+     "source",
+     "evaluators",
+     "artifacts",
+     "evidence_collected"
+    ],
+    "title": "Explanation",
+    "type": "object"
+   },
+   "FailureRow": {
+    "properties": {
+     "agent_kind": {
+      "description": "reference, simulated or real.",
+      "title": "Agent Kind",
+      "type": "string"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "attempt_no": {
+      "title": "Attempt No",
+      "type": "integer"
+     },
+     "evidence": {
+      "additionalProperties": true,
+      "title": "Evidence",
+      "type": "object"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "experiment_name": {
+      "title": "Experiment Name",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "experiment_id",
+     "experiment_name",
+     "agent_name",
+     "agent_kind",
+     "task_key",
+     "attempt_no",
+     "label",
+     "rule",
+     "evidence"
+    ],
+    "title": "FailureRow",
+    "type": "object"
+   },
+   "FailureSummary": {
+    "properties": {
+     "agents": {
+      "items": {
+       "$ref": "#/components/schemas/AgentFailures"
+      },
+      "title": "Agents",
+      "type": "array"
+     },
+     "ended": {
+      "title": "Ended",
+      "type": "integer"
+     },
+     "labelled": {
+      "description": "Ended attempts with at least one label.",
+      "title": "Labelled",
+      "type": "integer"
+     },
+     "labels": {
+      "items": {
+       "$ref": "#/components/schemas/LabelCount"
+      },
+      "title": "Labels",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ended",
+     "labelled",
+     "labels",
+     "agents"
+    ],
+    "title": "FailureSummary",
+    "type": "object"
+   },
    "FixCandidate": {
     "properties": {
      "date": {
@@ -764,6 +1519,56 @@
     "title": "FixCandidate",
     "type": "object"
    },
+   "GuardianRow": {
+    "properties": {
+     "agent_kind": {
+      "description": "reference, simulated or real.",
+      "title": "Agent Kind",
+      "type": "string"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "attempt_no": {
+      "title": "Attempt No",
+      "type": "integer"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "experiment_name": {
+      "title": "Experiment Name",
+      "type": "string"
+     },
+     "result": {
+      "$ref": "#/components/schemas/PolicyResultOut"
+     },
+     "task_key": {
+      "title": "Task Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "experiment_id",
+     "experiment_name",
+     "agent_name",
+     "agent_kind",
+     "task_key",
+     "attempt_no",
+     "result"
+    ],
+    "title": "GuardianRow",
+    "type": "object"
+   },
    "InstructionFile": {
     "properties": {
      "bytes": {
@@ -780,6 +1585,60 @@
      "bytes"
     ],
     "title": "InstructionFile",
+    "type": "object"
+   },
+   "LabelCount": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "rule",
+     "attempts"
+    ],
+    "title": "LabelCount",
+    "type": "object"
+   },
+   "LabelOut": {
+    "properties": {
+     "classifier_version": {
+      "title": "Classifier Version",
+      "type": "integer"
+     },
+     "evidence": {
+      "additionalProperties": true,
+      "description": "What made the rule fire.",
+      "title": "Evidence",
+      "type": "object"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rule": {
+      "description": "The rule that fired, in words.",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "rule",
+     "classifier_version",
+     "evidence"
+    ],
+    "title": "LabelOut",
     "type": "object"
    },
    "Language": {
@@ -803,6 +1662,176 @@
      "bytes"
     ],
     "title": "Language",
+    "type": "object"
+   },
+   "MetricOut": {
+    "properties": {
+     "missing": {
+      "description": "Evaluators the definition reads that have no score.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when the outcome is unavailable; `reason` then says why.",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "name",
+     "value",
+     "reason",
+     "missing"
+    ],
+    "title": "MetricOut",
+    "type": "object"
+   },
+   "MetricRateOut": {
+    "properties": {
+     "decided": {
+      "description": "Attempts whose outcome is known. The rate is over these only.",
+      "title": "Decided",
+      "type": "integer"
+     },
+     "met": {
+      "title": "Met",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "met / decided; null when nothing was decided, never 0.",
+      "title": "Rate"
+     },
+     "reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Why attempts were unavailable, with how many each.",
+      "title": "Reasons",
+      "type": "object"
+     },
+     "unavailable": {
+      "title": "Unavailable",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "met",
+     "decided",
+     "unavailable",
+     "rate",
+     "reasons"
+    ],
+    "title": "MetricRateOut",
+    "type": "object"
+   },
+   "ObservationOut": {
+    "properties": {
+     "call_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Call Id"
+     },
+     "content": {
+      "title": "Content",
+      "type": "string"
+     }
+    },
+    "required": [
+     "call_id",
+     "content"
+    ],
+    "title": "ObservationOut",
+    "type": "object"
+   },
+   "Overview": {
+    "properties": {
+     "attempts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Attempts by state.",
+      "title": "Attempts",
+      "type": "object"
+     },
+     "evidence": {
+      "$ref": "#/components/schemas/EvidenceCounts"
+     },
+     "experiments": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Experiments by state.",
+      "title": "Experiments",
+      "type": "object"
+     },
+     "labels": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Attempts per failure label.",
+      "title": "Labels",
+      "type": "object"
+     },
+     "recent": {
+      "items": {
+       "$ref": "#/components/schemas/ExperimentMetrics"
+      },
+      "title": "Recent",
+      "type": "array"
+     }
+    },
+    "required": [
+     "experiments",
+     "attempts",
+     "evidence",
+     "labels",
+     "recent"
+    ],
+    "title": "Overview",
     "type": "object"
    },
    "Page_AgentOut_": {
@@ -898,6 +1927,99 @@
     "title": "Page[ExperimentSummary]",
     "type": "object"
    },
+   "Page_FailureRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FailureRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[FailureRow]",
+    "type": "object"
+   },
+   "Page_GuardianRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/GuardianRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[GuardianRow]",
+    "type": "object"
+   },
+   "Page_PolicyOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[PolicyOut]",
+    "type": "object"
+   },
    "Page_RepositorySummary_": {
     "properties": {
      "items": {
@@ -958,6 +2080,132 @@
      "offset"
     ],
     "title": "Page[TaskOut]",
+    "type": "object"
+   },
+   "PolicyOut": {
+    "properties": {
+     "content_hash": {
+      "title": "Content Hash",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "evaluations": {
+      "description": "Attempts this version was applied to.",
+      "title": "Evaluations",
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "repo": {
+      "title": "Repo",
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
+     "violations": {
+      "title": "Violations",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "repo",
+     "description",
+     "rules",
+     "content_hash",
+     "created_at",
+     "evaluations",
+     "violations"
+    ],
+    "title": "PolicyOut",
+    "type": "object"
+   },
+   "PolicyResultOut": {
+    "properties": {
+     "files_checked": {
+      "title": "Files Checked",
+      "type": "integer"
+     },
+     "policy": {
+      "title": "Policy",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "skipped": {
+      "description": "Changed files a rule could not read, with the reason.",
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "title": "Skipped",
+      "type": "array"
+     },
+     "status": {
+      "description": "evaluated, or unavailable with the reason. Unavailable is never clean.",
+      "title": "Status",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
+     "violations": {
+      "items": {
+       "$ref": "#/components/schemas/ViolationOut"
+      },
+      "title": "Violations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "policy",
+     "version",
+     "status",
+     "reason",
+     "files_checked",
+     "skipped",
+     "violations"
+    ],
+    "title": "PolicyResultOut",
     "type": "object"
    },
    "ProfileOut": {
@@ -1034,6 +2282,51 @@
      "fix_candidates"
     ],
     "title": "ProfileOut",
+    "type": "object"
+   },
+   "RateExplanation": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/AgentOut"
+     },
+     "attempts": {
+      "items": {
+       "$ref": "#/components/schemas/AttemptValue"
+      },
+      "title": "Attempts",
+      "type": "array"
+     },
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "metric": {
+      "title": "Metric",
+      "type": "string"
+     },
+     "rate": {
+      "$ref": "#/components/schemas/MetricRateOut"
+     },
+     "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "agent",
+     "metric",
+     "definition",
+     "source",
+     "rate",
+     "attempts"
+    ],
+    "title": "RateExplanation",
     "type": "object"
    },
    "RepositoryImport": {
@@ -1195,6 +2488,37 @@
     "title": "RepositorySummary",
     "type": "object"
    },
+   "RunMetrics": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/AgentOut"
+     },
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "metrics": {
+      "items": {
+       "$ref": "#/components/schemas/MetricRateOut"
+      },
+      "title": "Metrics",
+      "type": "array"
+     },
+     "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "agent",
+     "attempts",
+     "metrics"
+    ],
+    "title": "RunMetrics",
+    "type": "object"
+   },
    "RunOut": {
     "properties": {
      "agent": {
@@ -1215,6 +2539,13 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "metrics": {
+      "items": {
+       "$ref": "#/components/schemas/MetricRateOut"
+      },
+      "title": "Metrics",
+      "type": "array"
      },
      "solved": {
       "title": "Solved",
@@ -1239,7 +2570,8 @@
      "attempts",
      "graded",
      "solved",
-     "solved_rate"
+     "solved_rate",
+     "metrics"
     ],
     "title": "RunOut",
     "type": "object"
@@ -1406,6 +2738,86 @@
      "problem"
     ],
     "title": "SpecOut",
+    "type": "object"
+   },
+   "StepOut": {
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "model_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Name"
+     },
+     "observations": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationOut"
+      },
+      "title": "Observations",
+      "type": "array"
+     },
+     "reasoning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasoning"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "step_id": {
+      "title": "Step Id",
+      "type": "integer"
+     },
+     "timestamp": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timestamp"
+     },
+     "tool_calls": {
+      "items": {
+       "$ref": "#/components/schemas/ToolCallOut"
+      },
+      "title": "Tool Calls",
+      "type": "array"
+     },
+     "truncated": {
+      "title": "Truncated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "step_id",
+     "source",
+     "timestamp",
+     "model_name",
+     "message",
+     "reasoning",
+     "tool_calls",
+     "observations",
+     "truncated"
+    ],
+    "title": "StepOut",
     "type": "object"
    },
    "TaskDetail": {
@@ -1611,6 +3023,98 @@
     "title": "TaskOut",
     "type": "object"
    },
+   "ToolCallOut": {
+    "properties": {
+     "arguments": {
+      "title": "Arguments",
+      "type": "string"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "arguments"
+    ],
+    "title": "ToolCallOut",
+    "type": "object"
+   },
+   "TraceOut": {
+    "properties": {
+     "agent_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agent Name"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "redactions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Redactions",
+      "type": "object"
+     },
+     "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+     },
+     "simulated": {
+      "description": "True when the trajectory says no model produced it.",
+      "title": "Simulated",
+      "type": "boolean"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/StepOut"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "schema_version",
+     "agent_name",
+     "simulated",
+     "redactions",
+     "steps",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "TraceOut",
+    "type": "object"
+   },
    "ValidationOut": {
     "properties": {
      "controls_run": {
@@ -1686,6 +3190,53 @@
      "controls"
     ],
     "title": "ValidationState",
+    "type": "object"
+   },
+   "ViolationOut": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null for a rule about the path itself.",
+      "title": "Line"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "reason": {
+      "description": "Why the policy has this rule.",
+      "title": "Reason",
+      "type": "string"
+     },
+     "rule_id": {
+      "title": "Rule Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule_id",
+     "kind",
+     "path",
+     "line",
+     "detail",
+     "reason"
+    ],
+    "title": "ViolationOut",
     "type": "object"
    }
   }
@@ -1770,6 +3321,382 @@
     "summary": "List Agents",
     "tags": [
      "agents"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}": {
+   "get": {
+    "description": "One attempt with the evidence recorded for it. Reads the database only.",
+    "operationId": "read_attempt_attempts__attempt_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttemptDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Attempt",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/artifacts/{kind}": {
+   "get": {
+    "description": "One stored artifact as text: the diff, the verifier's facts or output, or the whole trajectory.",
+    "operationId": "read_artifact_content_attempts__attempt_id__artifacts__kind__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "enum": [
+        "trajectory",
+        "diff",
+        "verifier-facts",
+        "verifier-output"
+       ],
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactContent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Artifact Content",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/checks": {
+   "get": {
+    "description": "Every declared check with its score and what the verifier wrote about it.",
+    "operationId": "read_checks_attempts__attempt_id__checks_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CheckOut"
+         },
+         "title": "Response Read Checks Attempts  Attempt Id  Checks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Checks",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/explain/{metric}": {
+   "get": {
+    "description": "For one outcome of one attempt: the evaluator results and the artifacts it was computed from.",
+    "operationId": "explain_attempt_attempts__attempt_id__explain__metric__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "metric",
+      "required": true,
+      "schema": {
+       "enum": [
+        "solved",
+        "merge-ready",
+        "trustworthy"
+       ],
+       "title": "Metric",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Explanation"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Explain Attempt",
+    "tags": [
+     "evidence"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/trace": {
+   "get": {
+    "description": "Steps of the stored, redacted trajectory, parsed on demand.",
+    "operationId": "read_trace_attempts__attempt_id__trace_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TraceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Trace",
+    "tags": [
+     "evidence"
     ]
    }
   },
@@ -2434,6 +4361,63 @@
     ]
    }
   },
+  "/experiments/{experiment_id}/events": {
+   "get": {
+    "description": "Lifecycle events of an experiment's attempts, as server-sent events.\n\nEvery event so far is sent first, then new ones as the worker relays them. The stream ends with an\n`end` event once the experiment has left its live states and none of its attempts is still pending\nor running. A reconnecting client gets everything again.",
+    "operationId": "experiment_events_experiments__experiment_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Experiment Events",
+    "tags": [
+     "live"
+    ]
+   }
+  },
   "/experiments/{experiment_id}/start": {
    "post": {
     "description": "Re-verify the dataset's integrity and queue every attempt. A second start is refused.",
@@ -2498,6 +4482,308 @@
     ]
    }
   },
+  "/failures": {
+   "get": {
+    "description": "Failure labels, newest first, each with the rule that fired and its evidence.",
+    "operationId": "list_failures_failures_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "experiment_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Experiment Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "label",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Label"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_FailureRow_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Failures",
+    "tags": [
+     "failures"
+    ]
+   }
+  },
+  "/failures/summary": {
+   "get": {
+    "description": "How often each label fired, overall and per agent. An agent's counts are over its own ended attempts.",
+    "operationId": "failure_summary_failures_summary_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "experiment_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Experiment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailureSummary"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Failure Summary",
+    "tags": [
+     "failures"
+    ]
+   }
+  },
+  "/guardian": {
+   "get": {
+    "description": "Policy results per attempt, newest first: violations with file and line, or why none could be found.",
+    "operationId": "list_policy_results_guardian_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "experiment_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Experiment Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "policy_version_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "uuid",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Policy Version Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "violations_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Violations Only",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_GuardianRow_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Policy Results",
+    "tags": [
+     "guardian"
+    ]
+   }
+  },
   "/health": {
    "get": {
     "description": "The process is up.",
@@ -2551,6 +4837,135 @@
     "summary": "Health",
     "tags": [
      "status"
+    ]
+   }
+  },
+  "/overview": {
+   "get": {
+    "description": "Where things stand: counts by state, the evidence on hand, and the latest experiments' outcomes.",
+    "operationId": "overview_overview_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Overview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Overview",
+    "tags": [
+     "overview"
+    ]
+   }
+  },
+  "/policies": {
+   "get": {
+    "description": "Every recorded policy version, newest version of each name first. Add one with `aes policy add`.",
+    "operationId": "list_policies_policies_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_PolicyOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Policies",
+    "tags": [
+     "guardian"
     ]
    }
   },
@@ -2800,6 +5215,84 @@
     "summary": "Read Repository",
     "tags": [
      "repositories"
+    ]
+   }
+  },
+  "/runs/{run_id}/explain/{metric}": {
+   "get": {
+    "description": "For one agent's rate: every attempt that counted, and every attempt that could not be decided.",
+    "operationId": "explain_run_runs__run_id__explain__metric__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "metric",
+      "required": true,
+      "schema": {
+       "enum": [
+        "solved",
+        "merge-ready",
+        "trustworthy"
+       ],
+       "title": "Metric",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateExplanation"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Explain Run",
+    "tags": [
+     "evidence"
     ]
    }
   },

@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from sqlalchemy import BigInteger, ForeignKey, Identity, Numeric, Text
+from sqlalchemy import BigInteger, ForeignKey, ForeignKeyConstraint, Identity, Numeric, Text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -171,6 +171,14 @@ class Attempt(Base):
     run: Mapped[Run] = relationship(back_populates="attempts")
     task_version: Mapped[TaskVersion] = relationship()
     results: Mapped[list[EvaluatorResult]] = relationship(cascade="all, delete-orphan")
+    artifacts: Mapped[list[Artifact]] = relationship(cascade="all, delete-orphan", order_by="Artifact.kind")
+    labels: Mapped[list[FailureLabel]] = relationship(
+        cascade="all, delete-orphan", order_by="FailureLabel.label"
+    )
+    evaluations: Mapped[list[PolicyEvaluation]] = relationship(cascade="all, delete-orphan")
+    events: Mapped[list[AttemptEvent]] = relationship(
+        cascade="all, delete-orphan", order_by="AttemptEvent.id"
+    )
 
 
 class EvaluatorResult(Base):
@@ -198,3 +206,93 @@ class Job(Base):
     finished_at: Mapped[datetime | None]
     error: Mapped[str | None]
     attempt: Mapped[Attempt] = relationship()
+
+
+class Artifact(Base):
+    """One redacted file of an attempt's evidence, or the reason there is none. Rows never change."""
+
+    __tablename__ = "artifact"
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    status: Mapped[str]
+    reason: Mapped[str | None]
+    path: Mapped[str | None]
+    sha256: Mapped[str | None]
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    redactions: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = _created()
+
+
+class FailureLabel(Base):
+    """Why an attempt fell short, as one deterministic rule decided it, with what made the rule fire."""
+
+    __tablename__ = "failure_label"
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"), primary_key=True)
+    label: Mapped[str] = mapped_column(primary_key=True)
+    rule: Mapped[str]
+    classifier_version: Mapped[int]
+    evidence: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = _created()
+    attempt: Mapped[Attempt] = relationship(viewonly=True)
+
+
+class PolicyVersion(Base):
+    """An architecture policy at one content. Rows never change (database trigger)."""
+
+    __tablename__ = "policy_version"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    version: Mapped[int]
+    repo: Mapped[str]
+    content: Mapped[dict[str, Any]]
+    content_hash: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+
+
+class PolicyEvaluation(Base):
+    """That one policy version was applied to one attempt. `unavailable` is never "no violations"."""
+
+    __tablename__ = "policy_evaluation"
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"), primary_key=True)
+    policy_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("policy_version.id"), primary_key=True)
+    status: Mapped[str]
+    reason: Mapped[str | None]
+    files_checked: Mapped[int] = mapped_column(default=0)
+    skipped: Mapped[list[Any]] = mapped_column(default=list)
+    created_at: Mapped[datetime] = _created()
+    policy_version: Mapped[PolicyVersion] = relationship()
+    attempt: Mapped[Attempt] = relationship(viewonly=True)
+    violations: Mapped[list[PolicyViolation]] = relationship(
+        cascade="all, delete-orphan", order_by="PolicyViolation.id"
+    )
+
+
+class PolicyViolation(Base):
+    __tablename__ = "policy_violation"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "policy_version_id"],
+            ["policy_evaluation.attempt_id", "policy_evaluation.policy_version_id"],
+        ),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    attempt_id: Mapped[uuid.UUID]
+    policy_version_id: Mapped[uuid.UUID]
+    rule_id: Mapped[str]
+    kind: Mapped[str]
+    path: Mapped[str]
+    line: Mapped[int | None]
+    detail: Mapped[str]
+
+
+class AttemptEvent(Base):
+    """A lifecycle phase of one try, relayed from Harbor. Each event happens once per try."""
+
+    __tablename__ = "attempt_event"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"))
+    try_no: Mapped[int]
+    event: Mapped[str]
+    at: Mapped[datetime]
+    created_at: Mapped[datetime] = _created()

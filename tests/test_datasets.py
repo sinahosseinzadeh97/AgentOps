@@ -1,6 +1,8 @@
 """Freezing needs evidence: a task enters a frozen dataset only with passing validations of its current content."""
 
 import shutil
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from agenteval.cli import main as aes
 from agenteval.config import get_settings
-from agenteval.db import session_scope
+from agenteval.db import get_engine, session_scope
 from agenteval.models import DatasetVersion, TaskValidation, TaskVersion
 from agenteval.tasks import (
     TaskError,
@@ -21,6 +23,7 @@ from agenteval.tasks import (
     record_validation,
     unvalidated,
     validation_status,
+    verify_dataset,
 )
 from agenteval.validation import Validation
 
@@ -150,3 +153,88 @@ def test_verify_reports_a_frozen_dataset_whose_task_later_failed_validation(
     session.commit()
     assert aes(["dataset", "verify", frozen.name]) == 1
     assert "(controls)" in capsys.readouterr().out
+
+
+# --- a task being added while the dataset is being frozen ---------------------------------------------
+
+ADD_TASK = text(
+    "INSERT INTO dataset_version_task (dataset_version_id, task_version_id) VALUES (:dataset, :task)"
+)
+FREEZE = text(
+    "UPDATE dataset_version SET state = 'frozen', integrity_hash = :hash, frozen_at = now() WHERE id = :dataset"
+)
+IMPATIENT = text("SET LOCAL lock_timeout = '500ms'")  # a statement that must wait fails instead of hanging
+
+
+@pytest.fixture
+def late(session: Session, task: TaskVersion, draft: DatasetVersion, tmp_path: Path) -> TaskVersion:
+    """A second task, not yet in the draft; the first one is validated. Committed, so other connections see it."""
+    copy = tmp_path / DEMO_TASK.name
+    shutil.copytree(DEMO_TASK, copy)
+    (copy / "instruction.md").write_text("A different request.\n")
+    approve(session, task)
+    other = import_task(session, copy, get_settings())
+    session.commit()
+    return other
+
+
+def test_a_freeze_waits_for_a_task_that_is_being_added_and_then_sees_it(
+    draft: DatasetVersion, late: TaskVersion
+) -> None:
+    """Without a lock on the version, the freeze would commit first and the task would join a frozen dataset."""
+    ids = {"dataset": draft.id, "task": late.id, "hash": "f" * 64}
+    with get_engine().connect() as adding, get_engine().connect() as freezing:
+        adding.execute(ADD_TASK, ids)  # not committed yet
+        freezing.execute(IMPATIENT)
+        with pytest.raises(DBAPIError, match="lock timeout"):
+            freezing.execute(FREEZE, ids)
+        freezing.rollback()
+        adding.commit()
+        with pytest.raises(DBAPIError, match="cannot be frozen"):  # the late task has no validation
+            freezing.execute(FREEZE, ids)
+
+
+def test_a_task_cannot_be_added_while_a_freeze_is_committing(
+    draft: DatasetVersion, late: TaskVersion
+) -> None:
+    ids = {"dataset": draft.id, "task": late.id, "hash": "f" * 64}
+    with get_engine().connect() as freezing, get_engine().connect() as adding:
+        freezing.execute(FREEZE, ids)  # not committed yet
+        adding.execute(IMPATIENT)
+        with pytest.raises(DBAPIError, match="lock timeout"):
+            adding.execute(ADD_TASK, ids)
+        adding.rollback()
+        freezing.commit()
+        with pytest.raises(DBAPIError, match="its tasks cannot change"):
+            adding.execute(ADD_TASK, ids)
+
+
+def test_a_freeze_that_raced_an_added_task_still_hashes_every_member(
+    session: Session, draft: DatasetVersion, late: TaskVersion
+) -> None:
+    """The service computes the hash only after it holds the version, so the hash covers the late task too."""
+    approve(session, late)
+    session.commit()
+    outcome: list[object] = []
+
+    def freeze() -> None:
+        try:
+            with session_scope() as other:
+                freeze_dataset(other, other.get_one(DatasetVersion, draft.id))
+            outcome.append("frozen")
+        except (TaskError, DBAPIError) as problem:  # the assertion below reports what went wrong
+            outcome.append(problem)
+
+    with get_engine().connect() as adding:
+        adding.execute(ADD_TASK, {"dataset": draft.id, "task": late.id})
+        freezing = threading.Thread(target=freeze)
+        freezing.start()
+        time.sleep(0.5)
+        assert freezing.is_alive(), "the freeze did not wait for the uncommitted task"
+        adding.commit()
+        freezing.join(timeout=30)
+    assert outcome == ["frozen"]
+    session.expire_all()
+    frozen = session.get_one(DatasetVersion, draft.id)
+    assert (frozen.state, len(frozen.members)) == ("frozen", 2)
+    assert verify_dataset(frozen) == []

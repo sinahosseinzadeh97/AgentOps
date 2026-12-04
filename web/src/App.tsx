@@ -6,6 +6,10 @@ import { ExperimentsPage } from './features/experiments/ExperimentsPage'
 import { RepositoriesPage } from './features/repositories/RepositoriesPage'
 import { DatasetsPage } from './features/datasets/DatasetsPage'
 import { BuilderPage } from './features/builder/BuilderPage'
+import { OverviewPage } from './features/overview/OverviewPage'
+import { AttemptPage } from './features/attempts/AttemptPage'
+import { FailuresPage } from './features/failures/FailuresPage'
+import { GuardianPage } from './features/guardian/GuardianPage'
 
 /** What the control plane depends on, checked live: the database and the pinned Harbor binary. */
 function Readiness() {
@@ -43,8 +47,8 @@ export function App() {
             evaluation, observability and optimization for coding agents
           </span>
         </p>
-        <nav aria-label="Views" className="flex gap-4">
-          {(['experiments', 'repositories', 'datasets', 'builder'] satisfies View[]).map((name) => (
+        <nav aria-label="Views" className="flex flex-wrap gap-4">
+          {(['overview', 'experiments', 'failures', 'guardian', 'repositories', 'datasets', 'builder'] satisfies View[]).map((name) => (
             <button
               type="button"
               key={name}
@@ -59,7 +63,11 @@ export function App() {
         <Readiness />
       </header>
       <div className="min-h-0 flex-1">
+        {view === 'overview' && <OverviewPage />}
         {view === 'experiments' && <ExperimentsPage />}
+        {view === 'attempt' && <AttemptPage />}
+        {view === 'failures' && <FailuresPage />}
+        {view === 'guardian' && <GuardianPage />}
         {view === 'repositories' && <RepositoriesPage />}
         {view === 'datasets' && <DatasetsPage />}
         {view === 'builder' && <BuilderPage />}

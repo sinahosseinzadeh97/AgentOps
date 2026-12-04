@@ -69,12 +69,13 @@ export function EmptyDetail({ title, children }: EmptyDetailProps) {
   )
 }
 
-type SectionProps = { title: string; children: ReactNode }
+type SectionProps = { title: string; children: ReactNode; level?: 2 | 3 }
 
-export function Section({ title, children }: SectionProps) {
+export function Section({ title, children, level = 3 }: SectionProps) {
+  const Heading = level === 2 ? 'h2' : 'h3'
   return (
     <section aria-label={title}>
-      <h3 className="mb-2 text-[13px] font-medium text-muted">{title}</h3>
+      <Heading className="mb-2 text-[13px] font-medium text-muted">{title}</Heading>
       {children}
     </section>
   )

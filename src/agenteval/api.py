@@ -27,17 +27,36 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agenteval import __version__
+from agenteval.api_evidence import router as evidence_router
+from agenteval.api_insights import router as insights_router
 from agenteval.api_library import router as library_router
-from agenteval.api_shared import ERROR_RESPONSES, Limit, Offset, Page, SessionDep, page
+from agenteval.api_shared import (
+    ERROR_RESPONSES,
+    EXPERIMENT_TREE,
+    AgentOut,
+    Limit,
+    MetricOut,
+    MetricRateOut,
+    Offset,
+    Page,
+    SessionDep,
+    agent_out,
+    attempt_metric,
+    attempt_scores,
+    metric_out,
+    metric_rates,
+    page,
+)
 from agenteval.builder import BuildError
 from agenteval.config import get_settings
+from agenteval.evidence import EvidenceError
 from agenteval.experiments import (
     ExperimentError,
     cancel_experiment,
     create_experiment,
     start_experiment,
 )
-from agenteval.metrics import solved
+from agenteval.metrics import DEFINITIONS, SOLVED
 from agenteval.models import AgentConfig, Attempt, Experiment, Run
 from agenteval.repos import RepoError
 from agenteval.states import InvalidTransition
@@ -100,21 +119,17 @@ async def guard(request: Request, call_next: Callable[[Request], Awaitable[Respo
     return await call_next(request)
 
 
+def evidence_error(_: Request, error: EvidenceError) -> JSONResponse:
+    """Evidence that is not there is 404 with the recorded reason; evidence that changed on disk is 409."""
+    return _error(error.code, str(error), 409 if error.code == "artifact_changed" else 404)
+
+
 def conflict_error(_: Request, error: IntegrityError) -> JSONResponse:
     log.warning("integrity error: %s", error.orig)
     return _error("conflict", "the request conflicts with existing data", 409)
 
 
 router = APIRouter(responses=ERROR_RESPONSES)
-
-
-class AgentOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    kind: str
-    harbor_agent: str
-    model: str | None
-    verification: str
 
 
 class AttemptOut(BaseModel):
@@ -129,6 +144,7 @@ class AttemptOut(BaseModel):
     solved: bool | None = Field(
         description="Null until the attempt is graded, or when a required check is missing."
     )
+    metrics: list[MetricOut] = Field(description="solved, merge-ready and trustworthy, each with its reason.")
     cost_usd: Decimal | None
     n_input_tokens: int | None
     n_output_tokens: int | None
@@ -143,6 +159,7 @@ class RunOut(BaseModel):
     graded: int
     solved: int
     solved_rate: float | None = Field(description="solved / graded; null when nothing is graded.")
+    metrics: list[MetricRateOut]
 
 
 class ExperimentSummary(BaseModel):
@@ -168,22 +185,14 @@ class ExperimentCreate(BaseModel):
     attempts_per_task: int = Field(default=1, ge=1, le=10)
 
 
-def _agent_out(agent: AgentConfig) -> AgentOut:
-    return AgentOut(
-        id=agent.id, name=agent.name, kind=agent.kind, harbor_agent=agent.harbor_agent, model=agent.model,
-        verification=agent.verification,
-    )  # fmt: skip
-
-
 def _attempt_out(attempt: Attempt) -> AttemptOut:
-    task = attempt.task_version
-    scores: dict[str, float | None] = {evaluator["id"]: None for evaluator in task.evaluators}
-    scores.update({result.evaluator_id: result.score for result in attempt.results})
+    outcomes = [attempt_metric(attempt, metric) for metric in DEFINITIONS]
     return AttemptOut(
-        id=attempt.id, task_key=task.task_key, attempt_no=attempt.attempt_no, state=attempt.state,
+        id=attempt.id, task_key=attempt.task_version.task_key, attempt_no=attempt.attempt_no, state=attempt.state,
         try_no=attempt.try_no, network_enforcement=attempt.network_enforcement,
-        exception_type=attempt.exception_type, scores=scores,
-        solved=solved(scores, task.primary_evaluator) if attempt.state == "finished" else None,
+        exception_type=attempt.exception_type, scores=attempt_scores(attempt),
+        solved=next(outcome.value for outcome in outcomes if outcome.name == SOLVED),
+        metrics=[metric_out(outcome) for outcome in outcomes],
         cost_usd=attempt.cost_usd, n_input_tokens=attempt.n_input_tokens, n_output_tokens=attempt.n_output_tokens,
         started_at=attempt.started_at, finished_at=attempt.finished_at,
     )  # fmt: skip
@@ -196,8 +205,8 @@ def _run_out(run: Run) -> RunOut:
     graded = [a for a in attempts if a.solved is not None]
     won = sum(1 for a in graded if a.solved)
     return RunOut(
-        id=run.id, agent=_agent_out(run.agent_config), attempts=attempts, graded=len(graded), solved=won,
-        solved_rate=won / len(graded) if graded else None,
+        id=run.id, agent=agent_out(run.agent_config), attempts=attempts, graded=len(graded), solved=won,
+        solved_rate=won / len(graded) if graded else None, metrics=metric_rates(run.attempts),
     )  # fmt: skip
 
 
@@ -213,15 +222,6 @@ def _summary_fields(experiment: Experiment) -> dict[str, Any]:
 def _experiment_out(experiment: Experiment) -> ExperimentOut:
     runs = sorted(experiment.runs, key=lambda run: run.agent_config.name)
     return ExperimentOut(**_summary_fields(experiment), runs=[_run_out(run) for run in runs])
-
-
-ATTEMPTS = selectinload(Experiment.runs).selectinload(Run.attempts)
-EXPERIMENT_TREE = (
-    selectinload(Experiment.dataset_version),
-    selectinload(Experiment.runs).selectinload(Run.agent_config),
-    ATTEMPTS.selectinload(Attempt.results),
-    ATTEMPTS.selectinload(Attempt.task_version),
-)
 
 
 def _load_experiment(session: Session, experiment_id: uuid.UUID) -> Experiment:
@@ -259,7 +259,7 @@ def ready(session: SessionDep) -> JSONResponse:
 
 @router.get("/agents", tags=["agents"])
 def list_agents(session: SessionDep, limit: Limit = 50, offset: Offset = 0) -> Page[AgentOut]:
-    return page(session, select(AgentConfig).order_by(AgentConfig.name), limit, offset, _agent_out)
+    return page(session, select(AgentConfig).order_by(AgentConfig.name), limit, offset, agent_out)
 
 
 @router.get("/experiments", tags=["experiments"])
@@ -322,12 +322,15 @@ def create_app() -> FastAPI:
     application.add_exception_handler(ExperimentError, domain_error)
     for refused in (TaskError, BuildError, RepoError):
         application.add_exception_handler(refused, refusal)
+    application.add_exception_handler(EvidenceError, evidence_error)
     application.add_exception_handler(InvalidTransition, state_error)
     application.add_exception_handler(RequestValidationError, validation_error)
     application.add_exception_handler(StarletteHTTPException, http_error)
     application.add_exception_handler(IntegrityError, conflict_error)
     application.include_router(router)
     application.include_router(library_router)
+    application.include_router(evidence_router)
+    application.include_router(insights_router)
     return application
 
 

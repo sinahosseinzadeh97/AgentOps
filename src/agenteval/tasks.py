@@ -243,6 +243,10 @@ def integrity_hash(dataset: DatasetVersion) -> str:
 
 
 def freeze_dataset(session: Session, dataset: DatasetVersion) -> str:
+    # Hold the version first: a task being added in another transaction either commits before this
+    # line returns, and is then validated and hashed below, or waits and is refused (migration 0003).
+    session.execute(select(DatasetVersion.id).where(DatasetVersion.id == dataset.id).with_for_update())
+    session.refresh(dataset, ["members"])
     if not dataset.members:
         raise TaskError(f"{dataset.name} v{dataset.version} has no tasks")
     missing = unvalidated(session, dataset)

@@ -28,6 +28,7 @@ log = logging.getLogger("agenteval.harbor")
 
 STOP_GRACE_SECONDS = 60
 DOCKER_TIMEOUT_SECONDS = 60
+LIFECYCLE_PLUGIN = "harbor_ext.live_plugin:LifecyclePlugin"
 
 
 @dataclass(frozen=True)
@@ -138,25 +139,30 @@ def docker(*args: str) -> str:
 
 class HarborRunner:
     def __init__(self, settings: Settings) -> None:
-        self._settings = settings
+        self.settings = settings
         self._overlays = settings.repo_root / "harbor_ext"
         self._cwd = settings.jobs_dir / ".cwd"
 
     def command(self, spec: TrialSpec) -> list[str]:
         """The argument vector for one trial. Never a shell string."""
         command = [
-            str(self._settings.harbor_bin), "run", "-e", "docker", "-p", str(spec.task_dir), "-a", spec.agent,
-            "-o", str(self._settings.jobs_dir), "--job-name", spec.job_name, "-k", "1", "-n", "1",
+            str(self.settings.harbor_bin), "run", "-e", "docker", "-p", str(spec.task_dir), "-a", spec.agent,
+            "-o", str(self.settings.jobs_dir), "--job-name", spec.job_name, "-k", "1", "-n", "1",
             "--yes", "--quiet", "--no-delete",
             "--extra-docker-compose", str(self._overlays / "hardening.compose.yaml"),
         ]  # fmt: skip
         if not spec.needs_network:
             command += ["--extra-docker-compose", str(self._overlays / "no-network.compose.yaml")]
+        command += ["--plugin", LIFECYCLE_PLUGIN, "--pk", f"path={self.events_path(spec.job_name)}"]
         if spec.model:
             command += ["-m", spec.model]
         for key, value in sorted(spec.agent_kwargs.items()):
             command += ["--ak", f"{key}={value if isinstance(value, str) else json.dumps(value)}"]
         return command
+
+    def events_path(self, job_name: str) -> Path:
+        """Where the lifecycle plugin writes this job's phases, one JSON line each."""
+        return self.settings.jobs_dir / f"{job_name}.events.ndjson"
 
     def environment(self) -> dict[str, str]:
         """Only what Harbor needs. No provider credential reaches a trial by accident."""
@@ -164,12 +170,12 @@ class HarborRunner:
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.environ.get("HOME", "/"),
             "HARBOR_TELEMETRY": "0",
-            "PYTHONPATH": str(self._settings.repo_root),
+            "PYTHONPATH": str(self.settings.repo_root),
         }
 
     def launch(self, spec: TrialSpec) -> subprocess.Popen[bytes]:
         self._cwd.mkdir(parents=True, exist_ok=True)
-        with (self._settings.jobs_dir / f"{spec.job_name}.log").open("wb") as output:
+        with (self.settings.jobs_dir / f"{spec.job_name}.log").open("wb") as output:
             return subprocess.Popen(
                 self.command(spec), cwd=self._cwd, env=self.environment(), stdin=subprocess.DEVNULL,
                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True,
@@ -205,12 +211,12 @@ class HarborRunner:
         self._signal(job_name, signal.SIGKILL)
 
     def collect(self, job_name: str) -> TrialOutcome:
-        results = sorted((self._settings.jobs_dir / job_name).glob("*/result.json"))
+        results = sorted((self.settings.jobs_dir / job_name).glob("*/result.json"))
         return parse_result(results[0]) if results else TrialOutcome()
 
     def remove_leftovers(self, job_name: str) -> None:
         """Remove this job's containers, networks and image tag. Scoped by name: the daemon is shared."""
-        job_dir = self._settings.jobs_dir / job_name
+        job_dir = self.settings.jobs_dir / job_name
         for trial in (p for p in job_dir.iterdir() if p.is_dir()) if job_dir.is_dir() else ():
             project = trial.name.lower()
             label = f"label=com.docker.compose.project={project}"

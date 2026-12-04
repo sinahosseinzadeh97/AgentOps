@@ -1,18 +1,22 @@
 # Architecture
 
-Last verified against the code: 2026-12-03, after M2.
+Last verified against the code: 2026-12-03, after M3.
 
 ## The pieces
 
 ```mermaid
 flowchart LR
-    Web["Web app<br/>Vite, React"] -->|HTTP JSON| API["API<br/>FastAPI"]
+    Web["Web app<br/>Vite, React"] -->|HTTP JSON, one event stream| API["API<br/>FastAPI"]
     CLI["aes command line"] --> DB
     API --> DB[("Postgres")]
     Worker["Worker<br/>host process"] --> DB
     Worker -->|one subprocess per try| Harbor["harbor run<br/>pinned 0.27.0"]
     Harbor -->|Docker| Trial["Trial container<br/>agent, then verifier"]
-    Worker --> Files[("Task store, repository mirrors, job output<br/>.data/")]
+    Harbor -->|lifecycle lines| Jobs[("Job output<br/>.data/jobs, raw")]
+    Worker -->|reads after each phase| Jobs
+    Worker -->|redacted copies| Store[("Artifact store<br/>.data/artifacts")]
+    API -->|hash-checked reads| Store
+    Worker --> Files[("Task store, repository mirrors<br/>.data/")]
     API -. integrity check .-> Files
     CLI -->|build| Tasks["demo/specs → demo/tasks"]
     CLI -->|validate, one subprocess per checker| Checkers["upstream check_task.py, controls.py"]
@@ -21,14 +25,16 @@ flowchart LR
 
 | Piece | Trust | Does | Never |
 |---|---|---|---|
-| Web app (`web/`) | Trusted | Shows experiments, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API |
-| API (`agenteval.api`, `api_library`) | Trusted | Validates requests, changes state, serves results; imports repositories and builds tasks with git plumbing | Touches Docker or runs repository code |
+| Web app (`web/`) | Trusted | Shows the overview, experiments, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence as anything but text |
+| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`) | Trusted | Validates requests, changes state, serves results and evidence; imports repositories and builds tasks with git plumbing | Touches Docker, runs repository code, or opens a trial folder |
 | Command line (`aes`) | Trusted | Everything the API does, plus validation, which needs Docker | Skips a check the API applies: both call the same services |
 | Upstream checkers (subprocess) | Trusted tool | Check a task statically; run its controls in fresh offline containers | Write into this repository, or keep an image after the run |
 | Imported repository mirror | **Untrusted data** | Is read by `git ls-tree`, `cat-file` and `log` | Has any of its code, hooks or git configuration run |
-| Worker (`agenteval.worker`) | Trusted | Claims jobs, launches Harbor, records outcomes, recovers after a crash | Runs more than once at a time |
-| Harbor subprocess | Trusted tool | Builds the image, runs the agent, runs the verifier | Receives provider credentials it was not given by name |
+| Worker (`agenteval.worker`) | Trusted | Claims jobs, launches Harbor, relays its phases, records outcomes with their evidence, applies policies, recovers after a crash | Runs more than once at a time, or runs anything an agent wrote |
+| Harbor subprocess | Trusted tool | Builds the image, runs the agent, runs the verifier, reports its phases through our plugin | Receives provider credentials it was not given by name |
 | Trial container | **Untrusted** | Runs the agent and the repository's code as a non-root user | Gets the Docker socket, privileges, or (for agents needing none) a network |
+| Trial folder (`.data/jobs/<job>/`) | **Untrusted data** | Holds what the trial left: the trajectory, the diff, the verifier's files. Harbor copies it out as it is, links included | Is served, or has a link in it followed |
+| Artifact store (`.data/artifacts/`) | Trusted, redacted | Holds the redacted copy of each ended attempt's evidence, under a recorded hash | Holds anything that was not redacted first |
 
 ## How a task is made
 
@@ -57,12 +63,39 @@ bare mirror in `.data/repos/`, then a profile computed from its files and histor
 3. `POST /experiments/{id}/start` re-checks the stored files and the hash, moves
    the experiment to `running` and inserts one job per attempt, in one transaction.
 4. A worker slot claims a job, moves the attempt to `running`, and launches
-   Harbor with the hardening overlay, plus the no-network overlay for agents
-   that need no network.
-5. Harbor runs the agent and then the verifier, and writes `result.json`.
-6. The worker parses it and, in one transaction, stores each evaluator's score,
-   finishes the attempt and the job, and closes the experiment if it was the last.
-7. The page polls `GET /experiments/{id}`.
+   Harbor with the hardening overlay, the lifecycle plugin, and the no-network
+   overlay for agents that need no network.
+5. Harbor runs the agent and then the verifier, and writes `result.json`. Its
+   plugin appends one line per phase to a file; the worker relays those lines
+   into `attempt_event` while it waits.
+6. When Harbor exits, the worker collects the evidence (next section), then in
+   one transaction stores each evaluator's score, the evidence, finishes the
+   attempt and the job, and closes the experiment if it was the last.
+7. The page reads `GET /experiments/{id}` and listens to
+   `GET /experiments/{id}/events`, a server-sent event stream of the phases.
+
+## What an ended attempt leaves
+
+Collected by the worker from the trial folder, which is untrusted (ADR 0007):
+
+1. **Four artifacts**, each redacted and then written to the artifact store under
+   its SHA-256: the ATIF trajectory, the diff, the verifier's facts and its output.
+   A file that is missing, linked, too large or malformed becomes an `unavailable`
+   artifact with the reason.
+2. **Counts from the trajectory** (steps, tool calls, test runs), taken once. Steps
+   themselves are parsed from the stored file when a page of the trace is asked for.
+3. **Failure labels** from fixed rules, each with the rule and its evidence
+   (ADR 0008). Only an attempt that fell short is labelled; `unclassified` when no
+   rule explains why.
+4. **Policy results**: the newest version of each policy for the task's repository,
+   applied to the start commit plus the diff (ADR 0009). Violations carry the policy
+   version, file and line; a result that could not be computed is `unavailable`.
+
+The three outcomes (solved, merge-ready, trustworthy) are not stored. They are
+computed from `evaluator_result` rows when asked, and an outcome whose definition
+reads an evaluator with no score is unavailable (ADR 0008). `GET
+/attempts/{id}/explain/{metric}` returns the evaluator results and artifacts behind
+one value.
 
 ## States
 
@@ -94,7 +127,19 @@ states a row may come from, so the loser of a race changes nothing.
 | A killed worker never makes a trial count twice | Reconciliation at worker start | `tests/test_e2e.py` |
 | Cancelling stops running containers | Worker poll loop, Harbor's SIGTERM handling | `tests/test_e2e.py` |
 | No provider credential reaches a trial by accident | Scrubbed environment in `HarborRunner` | `tests/test_units.py` |
-| An unrecorded value is never shown as zero | Nullable columns, `metrics.solved`, the page's dash | `tests/test_units.py`, `tests/test_api.py` |
+| An unrecorded value is never shown as zero | Nullable columns, `metrics.evaluate`, the page's dash | `tests/test_units.py`, `tests/test_api.py` |
+| An outcome that reads an unscored evaluator is unavailable with the reason, and a rate with nothing decided is null | `metrics.evaluate`, `metrics.rate` | `tests/test_metrics.py`, `tests/test_api_evidence.py` |
+| A secret an agent showed never reaches the database, the artifact store or a response | Redaction at ingest (`redaction.py`, `evidence.py`) | `tests/test_security.py`, `tests/test_e2e_evidence.py` |
+| The API serves evidence only from the redacted store, and refuses a stored file that changed | `evidence.read_artifact` (size and hash) | `tests/test_security.py` |
+| A link or an oversized file in a trial folder is never followed or read | `evidence._read` | `tests/test_evidence.py` |
+| A result is never lost to its own evidence | Savepoint in `worker.record`; `worker.gather` never raises | `tests/test_evidence.py` |
+| A failure label comes only from a rule whose input was recorded, and only for an attempt that fell short | `classifier.py` | `tests/test_classifier.py` |
+| One file an agent shaped cannot stall the worker or cost an attempt its other evidence | One-pass redaction patterns, bounded sizes and nesting, a savepoint per part | `tests/test_redaction.py`, `tests/test_evidence.py` |
+| A policy result that could not be computed is unavailable, never clean | `guardian.py`, `evidence._apply_policies` | `tests/test_guardian.py`, `tests/test_evidence.py` |
+| Nothing an agent wrote runs on the host when policies are applied | Git plumbing in a private index, `ast` parsing | `tests/test_guardian.py` |
+| A recorded policy version never changes | Database trigger | `tests/test_guardian.py` |
+| A task cannot join a dataset version while it is being frozen | Share lock in the membership trigger (migration 0003), row lock in `freeze_dataset` | `tests/test_datasets.py` |
+| Exactly one endpoint is `async`, it reaches the database through a thread, and it stops when nobody listens | `api_evidence.experiment_events` | `tests/test_api_evidence.py` |
 
 ## Where the code lives
 
@@ -108,12 +153,18 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/repos.py`, `profile.py` | Read-only import into the mirror store; the pure detectors that profile a tree and rank fix candidates |
 | `src/agenteval/queue.py` | Idempotent enqueue and `SKIP LOCKED` claim |
 | `src/agenteval/harbor.py` | The Harbor command line, scrubbed environment, result parsing, scoped cleanup |
-| `src/agenteval/worker.py` | Executing a job, recording its outcome, cancellation, recovery |
+| `src/agenteval/worker.py` | Executing a job, relaying its phases, recording its outcome and evidence, cancellation, recovery |
 | `src/agenteval/experiments.py` | Create, start, cancel, roll up |
-| `src/agenteval/metrics.py` | Outcome definitions from the MergeReady-Bench paper |
-| `src/agenteval/api.py`, `api_library.py`, `api_shared.py`, `cli.py` | The two ways in: experiments and agents; repositories, tasks, datasets and the builder; what both share |
+| `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, and what makes one unavailable |
+| `src/agenteval/redaction.py` | What counts as a secret, and removing it from text and JSON |
+| `src/agenteval/trajectory.py` | Reading ATIF 1.0 to 1.8: accepting a file, the counts taken at ingest, a page of steps |
+| `src/agenteval/evidence.py` | Collecting an ended attempt's evidence from the trial folder, storing it, reading it back verified |
+| `src/agenteval/classifier.py` | The failure rules |
+| `src/agenteval/guardian.py` | Policies: loading, versioning, the rules, and rebuilding changed files from a diff |
+| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; what they share |
 | `demo/ledgerly/history/`, `demo/specs/`, `demo/tasks/` | The demo repository's history, the hand-written specs, and the generated tasks |
-| `harbor_ext/` | The fixture agent and Compose overlays Harbor loads |
+| `demo/policies/` | The demo repository's architecture policy |
+| `harbor_ext/` | The fixture agent, the lifecycle plugin and the Compose overlays Harbor loads |
 | `web/src/` | The web app, organised by feature |
 
 Decisions and their reasons are in [adr/](adr/). Threats and controls are in

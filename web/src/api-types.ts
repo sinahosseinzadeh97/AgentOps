@@ -21,6 +21,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Attempt
+         * @description One attempt with the evidence recorded for it. Reads the database only.
+         */
+        get: operations["read_attempt_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/artifacts/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Artifact Content
+         * @description One stored artifact as text: the diff, the verifier's facts or output, or the whole trajectory.
+         */
+        get: operations["read_artifact_content_attempts__attempt_id__artifacts__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Checks
+         * @description Every declared check with its score and what the verifier wrote about it.
+         */
+        get: operations["read_checks_attempts__attempt_id__checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/explain/{metric}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explain Attempt
+         * @description For one outcome of one attempt: the evaluator results and the artifacts it was computed from.
+         */
+        get: operations["explain_attempt_attempts__attempt_id__explain__metric__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Trace
+         * @description Steps of the stored, redacted trajectory, parsed on demand.
+         */
+        get: operations["read_trace_attempts__attempt_id__trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/builder/specs": {
         parameters: {
             query?: never;
@@ -177,6 +277,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/{experiment_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Events
+         * @description Lifecycle events of an experiment's attempts, as server-sent events.
+         *
+         *     Every event so far is sent first, then new ones as the worker relays them. The stream ends with an
+         *     `end` event once the experiment has left its live states and none of its attempts is still pending
+         *     or running. A reconnecting client gets everything again.
+         */
+        get: operations["experiment_events_experiments__experiment_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/start": {
         parameters: {
             query?: never;
@@ -197,6 +321,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Failures
+         * @description Failure labels, newest first, each with the rule that fired and its evidence.
+         */
+        get: operations["list_failures_failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/failures/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Failure Summary
+         * @description How often each label fired, overall and per agent. An agent's counts are over its own ended attempts.
+         */
+        get: operations["failure_summary_failures_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Policy Results
+         * @description Policy results per attempt, newest first: violations with file and line, or why none could be found.
+         */
+        get: operations["list_policy_results_guardian_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -209,6 +393,46 @@ export interface paths {
          * @description The process is up.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Where things stand: counts by state, the evidence on hand, and the latest experiments' outcomes.
+         */
+        get: operations["overview_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Policies
+         * @description Every recorded policy version, newest version of each name first. Add one with `aes policy add`.
+         */
+        get: operations["list_policies_policies_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -275,6 +499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{run_id}/explain/{metric}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explain Run
+         * @description For one agent's rate: every attempt that counted, and every attempt that could not be decided.
+         */
+        get: operations["explain_run_runs__run_id__explain__metric__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks": {
         parameters: {
             query?: never;
@@ -316,6 +560,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentFailures */
+        AgentFailures: {
+            agent: components["schemas"]["AgentOut"];
+            /**
+             * Ended
+             * @description Attempts of this agent that finished or failed for good.
+             */
+            ended: number;
+            /** Labels */
+            labels: {
+                [key: string]: number;
+            };
+        };
         /** AgentOut */
         AgentOut: {
             /** Harbor Agent */
@@ -325,7 +582,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Kind */
+            /**
+             * Kind
+             * @description reference, simulated or real. Only real agents call a model.
+             */
             kind: string;
             /** Model */
             model: string | null;
@@ -333,6 +593,121 @@ export interface components {
             name: string;
             /** Verification */
             verification: string;
+        };
+        /** ArtifactContent */
+        ArtifactContent: {
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Redactions
+             * @description How many secrets of each kind were removed before storage.
+             */
+            redactions: {
+                [key: string]: number;
+            };
+            /** Sha256 */
+            sha256: string | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /**
+             * Status
+             * @description stored, or unavailable with the reason.
+             */
+            status: string;
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** ArtifactOut */
+        ArtifactOut: {
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Redactions
+             * @description How many secrets of each kind were removed before storage.
+             */
+            redactions: {
+                [key: string]: number;
+            };
+            /** Sha256 */
+            sha256: string | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /**
+             * Status
+             * @description stored, or unavailable with the reason.
+             */
+            status: string;
+        };
+        /** AttemptDetail */
+        AttemptDetail: {
+            agent: components["schemas"]["AgentOut"];
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /** Attempt No */
+            attempt_no: number;
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /**
+             * Evidence Collected
+             * @description False when the attempt has not ended, or collecting failed.
+             */
+            evidence_collected: boolean;
+            /** Exception Type */
+            exception_type: string | null;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Experiment Name */
+            experiment_name: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Metrics */
+            metrics: components["schemas"]["MetricOut"][];
+            /** Network Enforcement */
+            network_enforcement: string | null;
+            /** Policies */
+            policies: components["schemas"]["PolicyResultOut"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Scores */
+            scores: {
+                [key: string]: number | null;
+            };
+            /** Started At */
+            started_at: string | null;
+            /** State */
+            state: string;
+            /** Task Category */
+            task_category: string | null;
+            /** Task Key */
+            task_key: string;
+            /**
+             * Trajectory
+             * @description Counts taken at ingest; null without a trajectory.
+             */
+            trajectory: {
+                [key: string]: unknown;
+            } | null;
+            /** Try No */
+            try_no: number;
         };
         /** AttemptOut */
         AttemptOut: {
@@ -349,6 +724,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Metrics
+             * @description solved, merge-ready and trustworthy, each with its reason.
+             */
+            metrics: components["schemas"]["MetricOut"][];
             /** N Input Tokens */
             n_input_tokens: number | null;
             /** N Output Tokens */
@@ -375,6 +755,44 @@ export interface components {
             task_key: string;
             /** Try No */
             try_no: number;
+        };
+        /** AttemptValue */
+        AttemptValue: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /** Reason */
+            reason: string | null;
+            /** Task Key */
+            task_key: string;
+            /** Value */
+            value: boolean | null;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Evaluator Id */
+            evaluator_id: string;
+            /**
+             * Feedback
+             * @description What the verifier wrote about this check, redacted.
+             */
+            feedback: string | null;
+            /**
+             * Kind
+             * @description code or judge.
+             */
+            kind: string;
+            /** Score */
+            score: number | null;
+            /**
+             * Status
+             * @description scored, missing (the verifier recorded none) or not-run (no judge yet).
+             */
+            status: string;
         };
         /** Command */
         Command: {
@@ -494,12 +912,47 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorDetail"];
         };
+        /** EventOut */
+        EventOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Event */
+            event: string;
+            /** Id */
+            id: number;
+            /** Try No */
+            try_no: number;
+        };
         /** Evidence */
         Evidence: {
             /** Evidence */
             evidence: string;
             /** Name */
             name: string;
+        };
+        /** EvidenceCounts */
+        EvidenceCounts: {
+            /** Labelled Attempts */
+            labelled_attempts: number;
+            /** Policy Evaluations */
+            policy_evaluations: number;
+            /** Policy Evaluations Unavailable */
+            policy_evaluations_unavailable: number;
+            /**
+             * Trajectories
+             * @description Attempts with a stored trajectory.
+             */
+            trajectories: number;
+            /** Violations */
+            violations: number;
         };
         /** ExperimentCreate */
         ExperimentCreate: {
@@ -517,6 +970,29 @@ export interface components {
             dataset_version_id: string;
             /** Name */
             name: string;
+        };
+        /** ExperimentMetrics */
+        ExperimentMetrics: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dataset Name */
+            dataset_name: string;
+            /** Dataset Version */
+            dataset_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Runs */
+            runs: components["schemas"]["RunMetrics"][];
+            /** State */
+            state: string;
         };
         /** ExperimentOut */
         ExperimentOut: {
@@ -574,6 +1050,87 @@ export interface components {
             /** State */
             state: string;
         };
+        /** Explanation */
+        Explanation: {
+            /**
+             * Artifacts
+             * @description The stored evidence those results rest on.
+             */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Definition */
+            definition: string;
+            /**
+             * Evaluators
+             * @description Every evaluator result the definition reads.
+             */
+            evaluators: components["schemas"]["CheckOut"][];
+            /** Evidence Collected */
+            evidence_collected: boolean;
+            /** Metric */
+            metric: string;
+            /**
+             * Reason
+             * @description Why the value is unavailable.
+             */
+            reason: string | null;
+            /** Source */
+            source: string;
+            /** Value */
+            value: boolean | null;
+        };
+        /** FailureRow */
+        FailureRow: {
+            /**
+             * Agent Kind
+             * @description reference, simulated or real.
+             */
+            agent_kind: string;
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Experiment Name */
+            experiment_name: string;
+            /** Label */
+            label: string;
+            /** Rule */
+            rule: string;
+            /** Task Key */
+            task_key: string;
+        };
+        /** FailureSummary */
+        FailureSummary: {
+            /** Agents */
+            agents: components["schemas"]["AgentFailures"][];
+            /** Ended */
+            ended: number;
+            /**
+             * Labelled
+             * @description Ended attempts with at least one label.
+             */
+            labelled: number;
+            /** Labels */
+            labels: components["schemas"]["LabelCount"][];
+        };
         /** FixCandidate */
         FixCandidate: {
             /** Date */
@@ -591,12 +1148,67 @@ export interface components {
             /** Test Files */
             test_files: string[];
         };
+        /** GuardianRow */
+        GuardianRow: {
+            /**
+             * Agent Kind
+             * @description reference, simulated or real.
+             */
+            agent_kind: string;
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Experiment Name */
+            experiment_name: string;
+            result: components["schemas"]["PolicyResultOut"];
+            /** Task Key */
+            task_key: string;
+        };
         /** InstructionFile */
         InstructionFile: {
             /** Bytes */
             bytes: number;
             /** Path */
             path: string;
+        };
+        /** LabelCount */
+        LabelCount: {
+            /** Attempts */
+            attempts: number;
+            /** Label */
+            label: string;
+            /** Rule */
+            rule: string;
+        };
+        /** LabelOut */
+        LabelOut: {
+            /** Classifier Version */
+            classifier_version: number;
+            /**
+             * Evidence
+             * @description What made the rule fire.
+             */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Label */
+            label: string;
+            /**
+             * Rule
+             * @description The rule that fired, in words.
+             */
+            rule: string;
         };
         /** Language */
         Language: {
@@ -606,6 +1218,83 @@ export interface components {
             files: number;
             /** Name */
             name: string;
+        };
+        /** MetricOut */
+        MetricOut: {
+            /**
+             * Missing
+             * @description Evaluators the definition reads that have no score.
+             */
+            missing: string[];
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Value
+             * @description Null when the outcome is unavailable; `reason` then says why.
+             */
+            value: boolean | null;
+        };
+        /** MetricRateOut */
+        MetricRateOut: {
+            /**
+             * Decided
+             * @description Attempts whose outcome is known. The rate is over these only.
+             */
+            decided: number;
+            /** Met */
+            met: number;
+            /** Name */
+            name: string;
+            /**
+             * Rate
+             * @description met / decided; null when nothing was decided, never 0.
+             */
+            rate: number | null;
+            /**
+             * Reasons
+             * @description Why attempts were unavailable, with how many each.
+             */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Unavailable */
+            unavailable: number;
+        };
+        /** ObservationOut */
+        ObservationOut: {
+            /** Call Id */
+            call_id: string | null;
+            /** Content */
+            content: string;
+        };
+        /** Overview */
+        Overview: {
+            /**
+             * Attempts
+             * @description Attempts by state.
+             */
+            attempts: {
+                [key: string]: number;
+            };
+            evidence: components["schemas"]["EvidenceCounts"];
+            /**
+             * Experiments
+             * @description Experiments by state.
+             */
+            experiments: {
+                [key: string]: number;
+            };
+            /**
+             * Labels
+             * @description Attempts per failure label.
+             */
+            labels: {
+                [key: string]: number;
+            };
+            /** Recent */
+            recent: components["schemas"]["ExperimentMetrics"][];
         };
         /** Page[AgentOut] */
         Page_AgentOut_: {
@@ -640,6 +1329,39 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[FailureRow] */
+        Page_FailureRow_: {
+            /** Items */
+            items: components["schemas"]["FailureRow"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[GuardianRow] */
+        Page_GuardianRow_: {
+            /** Items */
+            items: components["schemas"]["GuardianRow"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[PolicyOut] */
+        Page_PolicyOut_: {
+            /** Items */
+            items: components["schemas"]["PolicyOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** Page[RepositorySummary] */
         Page_RepositorySummary_: {
             /** Items */
@@ -661,6 +1383,65 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** PolicyOut */
+        PolicyOut: {
+            /** Content Hash */
+            content_hash: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /**
+             * Evaluations
+             * @description Attempts this version was applied to.
+             */
+            evaluations: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Repo */
+            repo: string;
+            /** Rules */
+            rules: {
+                [key: string]: unknown;
+            }[];
+            /** Version */
+            version: number;
+            /** Violations */
+            violations: number;
+        };
+        /** PolicyResultOut */
+        PolicyResultOut: {
+            /** Files Checked */
+            files_checked: number;
+            /** Policy */
+            policy: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Skipped
+             * @description Changed files a rule could not read, with the reason.
+             */
+            skipped: {
+                [key: string]: string;
+            }[];
+            /**
+             * Status
+             * @description evaluated, or unavailable with the reason. Unavailable is never clean.
+             */
+            status: string;
+            /** Version */
+            version: number;
+            /** Violations */
+            violations: components["schemas"]["ViolationOut"][];
         };
         /**
          * ProfileOut
@@ -686,6 +1467,24 @@ export interface components {
             profiler_version: number;
             /** Test Frameworks */
             test_frameworks: components["schemas"]["Evidence"][];
+        };
+        /** RateExplanation */
+        RateExplanation: {
+            agent: components["schemas"]["AgentOut"];
+            /** Attempts */
+            attempts: components["schemas"]["AttemptValue"][];
+            /** Definition */
+            definition: string;
+            /** Metric */
+            metric: string;
+            rate: components["schemas"]["MetricRateOut"];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Source */
+            source: string;
         };
         /** RepositoryImport */
         RepositoryImport: {
@@ -745,6 +1544,19 @@ export interface components {
             /** Source Kind */
             source_kind: string;
         };
+        /** RunMetrics */
+        RunMetrics: {
+            agent: components["schemas"]["AgentOut"];
+            /** Attempts */
+            attempts: number;
+            /** Metrics */
+            metrics: components["schemas"]["MetricRateOut"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
         /** RunOut */
         RunOut: {
             agent: components["schemas"]["AgentOut"];
@@ -757,6 +1569,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Metrics */
+            metrics: components["schemas"]["MetricRateOut"][];
             /** Solved */
             solved: number;
             /**
@@ -824,6 +1638,27 @@ export interface components {
             task_version_id?: string | null;
             /** @default {} */
             validation: components["schemas"]["ValidationState"];
+        };
+        /** StepOut */
+        StepOut: {
+            /** Message */
+            message: string;
+            /** Model Name */
+            model_name: string | null;
+            /** Observations */
+            observations: components["schemas"]["ObservationOut"][];
+            /** Reasoning */
+            reasoning: string | null;
+            /** Source */
+            source: string;
+            /** Step Id */
+            step_id: number;
+            /** Timestamp */
+            timestamp: string | null;
+            /** Tool Calls */
+            tool_calls: components["schemas"]["ToolCallOut"][];
+            /** Truncated */
+            truncated: boolean;
         };
         /** TaskDetail */
         TaskDetail: {
@@ -896,6 +1731,39 @@ export interface components {
             task_key: string;
             validation: components["schemas"]["ValidationState"];
         };
+        /** ToolCallOut */
+        ToolCallOut: {
+            /** Arguments */
+            arguments: string;
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string;
+        };
+        /** TraceOut */
+        TraceOut: {
+            /** Agent Name */
+            agent_name: string | null;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Redactions */
+            redactions: {
+                [key: string]: number;
+            };
+            /** Schema Version */
+            schema_version: string;
+            /**
+             * Simulated
+             * @description True when the trajectory says no model produced it.
+             */
+            simulated: boolean;
+            /** Steps */
+            steps: components["schemas"]["StepOut"][];
+            /** Total */
+            total: number;
+        };
         /** ValidationOut */
         ValidationOut: {
             /** Controls Run */
@@ -921,6 +1789,27 @@ export interface components {
             check: boolean | null;
             /** Controls */
             controls: boolean | null;
+        };
+        /** ViolationOut */
+        ViolationOut: {
+            /** Detail */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Line
+             * @description Null for a rule about the path itself.
+             */
+            line: number | null;
+            /** Path */
+            path: string;
+            /**
+             * Reason
+             * @description Why the policy has this rule.
+             */
+            reason: string;
+            /** Rule Id */
+            rule_id: string;
         };
     };
     responses: never;
@@ -950,6 +1839,256 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AgentOut_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_attempt_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_artifact_content_attempts__attempt_id__artifacts__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                kind: "trajectory" | "diff" | "verifier-facts" | "verifier-output";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactContent"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_checks_attempts__attempt_id__checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    explain_attempt_attempts__attempt_id__explain__metric__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                metric: "solved" | "merge-ready" | "trustworthy";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_trace_attempts__attempt_id__trace_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceOut"];
                 };
             };
             /** @description Not Found */
@@ -1476,6 +2615,53 @@ export interface operations {
             };
         };
     };
+    experiment_events_experiments__experiment_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     post_start_experiments__experiment_id__start_post: {
         parameters: {
             query?: never;
@@ -1525,6 +2711,160 @@ export interface operations {
             };
         };
     };
+    list_failures_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                experiment_id?: string | null;
+                label?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FailureRow_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    failure_summary_failures_summary_get: {
+        parameters: {
+            query?: {
+                experiment_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailureSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_policy_results_guardian_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                experiment_id?: string | null;
+                policy_version_id?: string | null;
+                violations_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_GuardianRow_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -1543,6 +2883,103 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    overview_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_policies_policies_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PolicyOut_"];
                 };
             };
             /** @description Not Found */
@@ -1740,6 +3177,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    explain_run_runs__run_id__explain__metric__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                metric: "solved" | "merge-ready" | "trustworthy";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateExplanation"];
                 };
             };
             /** @description Not Found */

@@ -43,6 +43,11 @@ class Settings:
         """Harbor's output: one folder per attempt try."""
         return self.data_dir / "jobs"
 
+    @property
+    def artifact_store(self) -> Path:
+        """Redacted evidence of ended attempts. The only place the API reads evidence from."""
+        return self.data_dir / "artifacts"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react'
 
-export type View = 'experiments' | 'repositories' | 'datasets' | 'builder'
-type Selection = 'experiment' | 'repository' | 'dataset' | 'spec'
+export type View = 'overview' | 'experiments' | 'attempt' | 'failures' | 'guardian' | 'repositories' | 'datasets' | 'builder'
+type SelectionView = Exclude<View, 'overview'>
+type Selection = 'experiment' | 'attempt' | 'label' | 'policy' | 'repository' | 'dataset' | 'spec'
 
-const SELECTIONS: Record<View, Selection> = {
+const SELECTIONS: Record<SelectionView, Selection> = {
   experiments: 'experiment',
+  attempt: 'attempt',
+  failures: 'label',
+  guardian: 'policy',
   repositories: 'repository',
   datasets: 'dataset',
   builder: 'spec',
@@ -27,21 +31,33 @@ function update(url: URL, replace: boolean): void {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-export function useView(): [View, (view: View) => void] {
-  const name = useSearch().get('view')
-  const view = name === 'repositories' || name === 'datasets' || name === 'builder' ? name : 'experiments'
-  function select(next: View): void {
-    const url = new URL(window.location.href)
-    url.searchParams.set('view', next)
-    for (const [owner, param] of Object.entries(SELECTIONS)) {
-      if (owner !== next) url.searchParams.delete(param)
-    }
-    update(url, false)
+function viewUrl(next: View): URL {
+  const url = new URL(window.location.href)
+  url.searchParams.set('view', next)
+  for (const [owner, param] of Object.entries(SELECTIONS)) {
+    if (owner !== next) url.searchParams.delete(param)
   }
-  return [view, select]
+  return url
 }
 
-export function useSelection(view: View): [string | null, (id: string | null) => void] {
+export function useView(): [View, (view: View) => void] {
+  const name = useSearch().get('view')
+  const view = name === 'overview' || name === 'experiments' || name === 'attempt' || name === 'failures' ||
+    name === 'guardian' || name === 'repositories' || name === 'datasets' || name === 'builder' ? name : 'overview'
+  return [view, (next) => update(viewUrl(next), false)]
+}
+
+function openSelection(view: SelectionView, id: string): void {
+  const url = viewUrl(view)
+  url.searchParams.set(SELECTIONS[view], id)
+  update(url, false)
+}
+
+export const openAttempt = (id: string): void => openSelection('attempt', id)
+export const openExperiment = (id: string): void => openSelection('experiments', id)
+export const openFailures = (label: string): void => openSelection('failures', label)
+
+export function useSelection(view: SelectionView): [string | null, (id: string | null) => void] {
   const param = SELECTIONS[view]
   const selected = useSearch().get(param)
   function select(id: string | null): void {

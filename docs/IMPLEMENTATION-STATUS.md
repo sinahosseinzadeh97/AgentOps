@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-03, after M2.
+Last updated 2026-12-04, after M3 and its independent verification.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -11,14 +11,17 @@ reason. *Planned*: not started.
 
 | Command | Result on 2026-12-03 |
 |---|---|
-| `make test` | 379 passed (unit, database, API, builder, validation adapter, repository import, profiler) |
-| `make e2e` | 6 passed in 341 s, on real containers |
-| `make spikes` | 25 passed, 0 failed, 1 known gap |
-| `uv run aes tasks build demo --all --check-reproducible` | 11 tasks, each built twice from two separately recreated repositories, identical content |
-| `uv run aes tasks validate demo --all` | 11 tasks: upstream check ok, and 87 of 87 controls as expected on real containers |
+| `make test` | 563 passed, re-run on 2026-12-04 after the second read below (unit, database, API, builder, validation adapter, repository import, profiler, and for M3: redaction, metrics, trajectory, classifier, Guardian, evidence, evidence API, security) |
+| `make e2e` | 9 passed in 413 s, on real containers (the six from M1 and M2, and three new for M3); run again on 2026-12-04 by the session that verified M3: 9 passed in 426 s |
+| `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` | the M3 acceptance tests without containers: part of `make test` above |
+| `uv run pytest -m docker tests/test_e2e_evidence.py` | the M3 acceptance tests on real containers: part of `make e2e` above |
+| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (60 files) |
+| `cd web && npm run lint && npm run build` | clean; 96 kB JavaScript and 5 kB CSS gzipped |
 | `uv run aes dataset verify --all` | `demo` v2 verified (11 tasks: 7 development, 4 held-out) |
-| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean |
-| `cd web && npm run lint && npm run build` | clean; 89 kB JavaScript and 5 kB CSS gzipped |
+| One experiment started from the page on `demo` v2: five agents, 55 trials | complete; solved 11 of 11 for `oracle` and `fixture-alt-fix`, 0 of 11 for the other three; merge-ready and trustworthy unavailable for all 55; 33 trajectories stored; 33 attempts labelled; 55 policy results, none unavailable, one violation |
+| `make spikes` | not run again for M3. At M2: 25 passed, 0 failed, 1 known gap |
+| `uv run aes tasks build demo --all --check-reproducible` | not run again for M3 (the builder did not change; `make test` still checks the committed tasks against a fresh build). At M2: 11 tasks identical |
+| `uv run aes tasks validate demo --all` | not run again for M3 (tasks and checkers did not change). At M2: 87 of 87 controls as expected |
 
 ## Areas
 
@@ -59,7 +62,21 @@ reason. *Planned*: not started.
 | Claude Code adapter | Planned, unverified | no Anthropic API key on this machine |
 | Building tasks from repositories that are not Python with `unittest` | Not built | the test command is a template (ADR 0006) |
 | Starting a validation from the page | Not built | validation needs Docker and runs from the command line (ADR 0006) |
-| Merge-ready and trustworthy metrics, traces, failure analysis, Architecture Guardian | Planned | M3 |
+| Solved, merge-ready and trustworthy per attempt and per agent; an outcome that reads an unscored evaluator is unavailable with the reason | Tested | `tests/test_metrics.py`, `tests/test_api_evidence.py`. Merge-ready and trustworthy are unavailable for every attempt until judges exist (M6) |
+| Explain endpoints: the evaluator results and artifacts behind one value, and the attempts behind one rate | Tested | `tests/test_api_evidence.py`, and on real trials in `tests/test_e2e_evidence.py` |
+| Secret redaction: provider key shapes, bearer tokens, private keys, URL credentials, credential variables, values the worker knows, the grader's tokens | Tested | `tests/test_redaction.py`, including the input built to slow each pattern down |
+| A planted secret never reaches the database, the artifact store or an API response | Tested | `tests/test_security.py` (ten kinds of secret, also in file names and error text); `tests/test_e2e_evidence.py` on a real trial |
+| Trajectory ingest: ATIF 1.0 to 1.8, redacted, stored under a hash, counts taken at ingest, steps parsed on demand | Tested | `tests/test_trajectory.py`, `tests/test_evidence.py` |
+| The trial folder is treated as hostile: links refused, sizes and nesting bounded, odd characters replaced | Tested | `tests/test_evidence.py` |
+| Evidence is stored with the result and never costs it; a stored file that changed is refused | Tested | `tests/test_evidence.py`, `tests/test_security.py` |
+| Trace explorer API: attempt, trace pages, artifacts, checks | Tested | `tests/test_api_evidence.py` |
+| Failure classifier: eight rules, each label with its rule and evidence; `unclassified` when none explains | Tested | `tests/test_classifier.py`; every label seen on real trials in `tests/test_e2e_evidence.py` except `timeout`, `infrastructure-failure` and `unclassified`, which are tested without containers |
+| Architecture Guardian: strict versioned policies; import, layer, call, text and path rules; applied on the host to the start commit plus the diff | Tested | `tests/test_guardian.py`; the layering violation on a real trial in `tests/test_e2e_evidence.py` |
+| Live monitor: Harbor plugin, worker relay, one server-sent event stream | Tested | `tests/test_evidence.py`, `tests/test_api_evidence.py`; arrival while a real trial runs in `tests/test_e2e_evidence.py` |
+| A task cannot join a dataset version while it is being frozen | Tested | `tests/test_datasets.py` (the race was reproduced, then closed in migration 0003) |
+| Overview, Attempt and trace, Failures and Guardian views; live phases on the experiment view | Implemented, checked by hand | driven in a browser against the real API on 2026-12-03; no automated browser test yet |
+| Re-applying a changed policy to earlier attempts | Not built | a policy change applies to attempts that end after it |
+| Trajectories of real agents | Unverified | only the fixture agent's ATIF 1.8 trajectories were ingested from real trials; the other versions are tested on constructed files |
 | Statistics and comparison | Planned | M4 |
 | Optimization loop and budgets | Planned | M5 |
 | Judges, agent registry, remaining pages, browser tests | Planned | M6 |
@@ -72,7 +89,8 @@ reason. *Planned*: not started.
 | M0 de-risk spikes | Done 2026-12-03 | `bash spikes/run_all.sh`: 25 passed, 0 failed, one known gap |
 | M1 walking skeleton | Done 2026-12-03 | `make test` and `make e2e`, results above |
 | M2 datasets and the task builder | Done 2026-12-03 | the build, validate and verify commands and `make e2e`, results above |
-| M3 evidence, traces, failure analysis, Architecture Guardian | Next | `uv run pytest tests/e2e/test_evidence.py tests/security` |
+| M3 evidence, traces, failure analysis, Architecture Guardian | Done 2026-12-03 | `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` and `uv run pytest -m docker tests/test_e2e_evidence.py`, results above |
+| M4 statistics and comparison | Next | `uv run pytest tests/stats && uv run aes compare A B --json` |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -83,11 +101,60 @@ line, not from the page: it needs Docker, which the API never touches, and the
 job queue carries only attempts. The fixture matrix is `tests/test_e2e_matrix.py`
 rather than `tests/e2e/test_fixture_matrix.py`, beside the other container tests.
 
+**Where M3 departed from the plan.** The acceptance tests sit beside the others as
+`tests/test_e2e_evidence.py` and `tests/test_security.py`, not under `tests/e2e/` and
+`tests/security/`, as M2 did. Trace events are not a table (the plan's own deviation, kept);
+lifecycle events are one, because the worker has to hand them to the API (ADR 0010). The
+trajectory size limit is 10 MiB, not unlimited. Policies are recorded from the command line
+(`aes policy add`), not from the page.
+
+**How M3 was built.** The migration, redaction, trajectory reader, metric definitions,
+classifier rules, policy engine, evidence ingest, worker wiring and the API were written
+directly, tests first. The four web views and the live-phase hook were written by Codex
+from a written brief (the 36 files it created or changed under `web/src/`, and
+`web/README.md`), then read, corrected by hand in seven files and driven in a browser
+here. That was the last work handed to Codex: on 2026-12-03 Sina decided that all
+implementation in this project is written directly by Claude, and every change after
+that point, including the corrections to those views, was.
+
 **How M2 was built.** The builder, the validation adapter, the freeze gate, the
 repository import and the benchmark were written directly. The profile detectors
 and the four web views were written by Codex from written briefs, then reviewed,
 re-run and checked in a browser here. Both Codex runs kept to the files they were
 given; one label in the web views was corrected by hand.
+
+## Independent review of M3
+
+Two separate reviewers read the backend, one for correctness and one for security. I
+reproduced each high and medium finding before fixing it, and each fix has a test that
+failed first. Four high findings: a redaction pattern that backtracked (60 kB of capitals
+took 12 seconds, growing with the square, in a place where a hung worker hangs again after
+every restart), and three ways to hide a forbidden import from the Guardian (a newline in a
+file name, a vertical tab or form feed in a comment, a link named like a module). Six
+medium findings: one NUL or half a surrogate pair made all of an attempt's evidence
+unstorable; indenting stored JSON let a nested file grow 450 times; a binary patch could make
+git inflate gigabytes; the event stream ended before a cancelled experiment's running trial
+had; a passing attempt was labelled `ran-no-tests` and counted among the failures, and that
+label could hide `unclassified`; and going back to an earlier policy's content silently kept
+the newer rules. Low findings fixed on the way: a marker an agent writes itself no longer
+protects a secret, six more provider key shapes, a stable order for one list, computed
+imports under layer rules, and a lifecycle line with an impossible time.
+Left as they are, and listed under Unresolved: the remaining redaction gaps, and a changed
+facts file refusing the whole checks response.
+
+**A second read, 2026-12-04.** The session that started M3 re-ran every check above and
+read the redaction, the Guardian, migration 0003 and the event stream on its own. It found
+one more defect of the same kind as the first high finding, which both reviewers and the
+timing test had missed: `_assignments` in `src/agenteval/redaction.py` read the value of
+every `NAME=` before checking whether the name looked like a credential, and a value runs
+to the next white space. On text with no white space each read ran to the end, so the time
+grew with the square of the length: 150 kB of `X1=` took 9.5 seconds, and so did ordinary
+minified JSON with upper-case keys (2.8 seconds for 150 kB). Ingest reads up to 5 MiB of
+verifier output, so one such file would have held the worker for an hour or more. The name
+is now checked first. Four new cases in the timing test of `tests/test_redaction.py` failed
+before the change and pass after it, with the same output on every existing test. After
+the change `make test` is 563 passed and the container evidence tests pass again
+(`uv run pytest -m docker tests/test_e2e_evidence.py`: 3 passed in 74 s).
 
 ## Independent review of M2
 
@@ -121,7 +188,8 @@ while leaving its Harbor process running.
 - The experiment detail response is not paginated.
 - M0 and M1 are committed on `main` (five commits, 2026-12-03). There is no
   remote, and nothing has been pushed. M2 was committed on `m2-task-builder`
-  and merged into `main` by fast-forward (2026-12-03).
+  and merged into `main` by fast-forward (2026-12-03). M3 is committed on branch
+  `m3-evidence` (2026-12-04) and is not merged into `main`.
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
@@ -133,3 +201,19 @@ while leaving its Harbor process running.
 - The development database still holds `demo` v1, frozen before the freeze gate
   existed, with the hand-built task. `demo` v2 is the benchmark.
 - No automated browser test covers the web app yet (planned for M6).
+- Whether a trial under Harbor's network policy can reach this machine's API is not tested.
+  The evidence endpoints serve verifier output, which names hidden tests and what they
+  asserted, so a real agent that could reach them could read an earlier attempt's. Agents
+  with no network cannot (S1e). To be measured before the first paid run.
+- Redaction does not find a secret that is encoded, split, or ordinary-looking and unknown to
+  the worker; nor a lower-case `password=...`, a `--api-key value` argument, an
+  `Authorization: Token ...` header or a credential name in mixed case. See ADR 0007.
+- The raw trial folder under `.data/jobs/` stays unredacted on disk. It is never served, and
+  nothing removes it.
+- A changed or missing stored facts file makes `/attempts/{id}/checks` and the explain
+  endpoints answer 409 as a whole, although the scores themselves come from the database.
+- A trace page re-reads and re-parses the whole stored trajectory (at most 10 MiB).
+- When collecting evidence fails as a whole, the attempt shows "not collected" and has no
+  policy result at all. Each part is guarded, so this needs something like a full disk.
+- The Guardian reads Python only, and module names come from paths relative to the
+  repository root.

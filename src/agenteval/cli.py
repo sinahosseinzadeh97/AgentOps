@@ -1,4 +1,4 @@
-"""The `aes` command line: migrations, seeding, building tasks, datasets, and the two processes."""
+"""The `aes` command line: migrations, seeding, building tasks, datasets, policies, and the two processes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ from agenteval.agents import seed_agents
 from agenteval.builder import BuildError, build_benchmark, spec_dirs
 from agenteval.config import REPO_ROOT, get_settings
 from agenteval.db import session_scope
-from agenteval.models import DatasetVersion, Repository
+from agenteval.guardian import PolicyError, add_policy, read_policy
+from agenteval.models import DatasetVersion, PolicyVersion, Repository
 from agenteval.repos import RepoError, import_repository, profile_repository
 from agenteval.tasks import (
     TaskError,
@@ -158,6 +159,25 @@ def _repo_list() -> int:
     return 0
 
 
+def _policy_add(path: Path) -> int:
+    """Record a policy file. Unchanged content keeps its version; changed content becomes the next one."""
+    with session_scope() as session:
+        version = add_policy(session, read_policy(path))
+        print(f"policy {version.name} v{version.version} for {version.repo}: {version.content_hash[:12]}")
+    return 0
+
+
+def _policy_list() -> int:
+    with session_scope() as session:
+        for version in session.scalars(
+            select(PolicyVersion).order_by(PolicyVersion.name, PolicyVersion.version)
+        ):
+            print(
+                f"{version.name}\tv{version.version}\t{version.repo}\t{len(version.content['rules'])} rules"
+            )
+    return 0
+
+
 def _api(port: int) -> int:
     import uvicorn
 
@@ -218,6 +238,11 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument(
         "--all", action="store_true", dest="everything", help="every dataset's latest version"
     )
+    policy = commands.add_parser(
+        "policy", help="architecture policies the Guardian applies to attempts"
+    ).add_subparsers(dest="action", required=True)
+    policy.add_parser("add", help="record a policy file as a new version").add_argument("path", type=Path)
+    policy.add_parser("list", help="recorded policy versions")
     commands.add_parser("api", help="run the control plane").add_argument("--port", type=int, default=8000)
     commands.add_parser("worker", help="run the worker")
     args = parser.parse_args(argv)
@@ -245,11 +270,15 @@ def main(argv: list[str] | None = None) -> int:
                 if bool(args.name) == args.everything:
                     raise TaskError("name the dataset to verify, or pass --all")
                 return _dataset_verify(args.name)
+            case "policy" if args.action == "add":
+                return _policy_add(args.path)
+            case "policy":
+                return _policy_list()
             case "api":
                 return _api(args.port)
             case _:
                 return _worker()
-    except (TaskError, BuildError, RepoError) as problem:
+    except (TaskError, BuildError, RepoError, PolicyError) as problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
 

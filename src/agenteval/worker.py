@@ -8,7 +8,9 @@ never executed twice for the same try, and a finished trial is never run again.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -17,21 +19,31 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from agenteval import evidence as evidence_store
 from agenteval.agents import TASK_PREFIX
 from agenteval.config import Settings, get_settings
 from agenteval.db import get_engine, session_scope
+from agenteval.evidence import Evidence
 from agenteval.experiments import roll_up
+from agenteval.guardian import Policy, PolicyError, load_policy, policies_for
 from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec, network_enforcement
-from agenteval.models import Attempt, EvaluatorResult, Experiment, Job, Run
+from agenteval.models import Attempt, AttemptEvent, EvaluatorResult, Experiment, Job, Run
 from agenteval.queue import claim, enqueue
+from agenteval.redaction import credential_values, redact_text
 from agenteval.states import transition, try_transition
 from agenteval.tasks import dir_digest
 
 WORKER_LOCK_KEY = 4_157_208_151  # identifies the single-worker advisory lock
 MAX_TRIES = 3
 POLL_SECONDS = 1.0
+EARLIEST_EVENT_YEAR, LATEST_EVENT_YEAR = 2020, 2100  # a time outside these is not a trial's
+# What Harbor's lifecycle plugin may report. Anything else in its file is ignored.
+HARBOR_EVENTS = frozenset(
+    {"start", "environment-start", "agent-start", "agent-end", "verification-start", "end", "cancel"}
+)
 
 log = logging.getLogger("agenteval.worker")
 
@@ -100,21 +112,49 @@ def _lock(session: Session, job_id: uuid.UUID) -> tuple[Job, Attempt]:
     return job, attempt
 
 
+def emit(session: Session, attempt_id: uuid.UUID, try_no: int, event: str, at: datetime) -> None:
+    """Record one lifecycle event. Each happens once per try, so repeating it changes nothing."""
+    session.execute(
+        insert(AttemptEvent)
+        .values(attempt_id=attempt_id, try_no=try_no, event=event, at=at)
+        .on_conflict_do_nothing()
+    )
+
+
+def _keep_evidence(session: Session, attempt: Attempt, evidence: Evidence | None, *, state: str,
+                   scores: dict[str, float | None], exception_type: str | None, error: str | None) -> None:  # fmt: skip
+    """Store an ended attempt's evidence in a savepoint: a failure here must not cost the result itself."""
+    try:
+        with session.begin_nested():
+            evidence_store.store(
+                session, attempt, evidence or Evidence(), state=state, scores=scores,
+                exception_type=exception_type, error=error,
+            )  # fmt: skip
+    except Exception:
+        log.exception("the evidence of attempt %s could not be stored; its result is kept", attempt.id)
+        if evidence:
+            evidence.discard()
+
+
 def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancelled: bool = False,
-           error: str | None = None, retry: bool = True) -> None:  # fmt: skip
+           error: str | None = None, retry: bool = True, evidence: Evidence | None = None) -> None:  # fmt: skip
     """Store what a try produced and move the attempt, the job and the experiment on, in one transaction.
 
-    `retry=False` is for failures no retry can fix, such as task files that changed.
+    `retry=False` is for failures no retry can fix, such as task files that changed. `evidence` is kept
+    only when the attempt ends here; a try that is cancelled or tried again leaves none.
     """
     job, attempt = _lock(session, job_id)
     now = _now()
+    ended: str | None = None
+    scores: dict[str, float | None] = {}
     if cancelled or attempt.cancel_requested:
         try_transition(session, Attempt, attempt.id, "cancelled", finished_at=now)
         transition(session, Job, job.id, "cancelled", finished_at=now)
+        emit(session, attempt.id, job.try_no, "cancelled", now)
     elif outcome.rewards is not None:
         session.execute(delete(EvaluatorResult).where(EvaluatorResult.attempt_id == attempt.id))
         for evaluator in attempt.task_version.evaluators:
-            score = outcome.rewards.get(evaluator["id"])
+            score = scores[evaluator["id"]] = outcome.rewards.get(evaluator["id"])
             status = "scored" if score is not None else "missing"
             session.add(
                 EvaluatorResult(
@@ -127,8 +167,11 @@ def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancel
             n_cache_tokens=outcome.n_cache_tokens, n_output_tokens=outcome.n_output_tokens, cost_usd=outcome.cost_usd,
         )  # fmt: skip
         transition(session, Job, job.id, "succeeded", finished_at=now)
+        ended, reason = "finished", None
     else:
+        # An exception's text can quote anything, so it is redacted like the evidence it will sit beside.
         reason = error or outcome.exception_type or "the trial produced no verifier result"
+        reason = redact_text(reason, credential_values(os.environ))[0]
         # The job must leave the live states before a new one can be queued for the same attempt.
         transition(session, Job, job.id, "failed", finished_at=now, error=reason)
         next_try = job.try_no + 1
@@ -137,16 +180,97 @@ def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancel
             session.execute(update(Attempt).where(Attempt.id == attempt.id).values(try_no=next_try))
             if not enqueue(session, attempt.id, next_try):
                 raise RuntimeError(f"could not queue try {next_try} of attempt {attempt.id}")
-        else:
-            try_transition(
-                session,
-                Attempt,
-                attempt.id,
-                "infra_failed",
-                finished_at=now,
-                exception_type=outcome.exception_type,
-            )
+            emit(session, attempt.id, job.try_no, "requeued", now)
+        elif try_transition(
+            session,
+            Attempt,
+            attempt.id,
+            "infra_failed",
+            finished_at=now,
+            exception_type=outcome.exception_type,
+        ):
+            ended = "infra_failed"
+    if ended:
+        emit(session, attempt.id, job.try_no, ended, now)
+        _keep_evidence(
+            session, attempt, evidence, state=ended, scores=scores, exception_type=outcome.exception_type,
+            error=reason,
+        )  # fmt: skip
+    elif evidence:
+        evidence.discard()
     roll_up(session, attempt.run.experiment_id)  # safe: this transaction holds the experiment lock
+
+
+def _readable(content: dict[str, Any]) -> Policy | None:
+    """A recorded policy, or None when this version of the code no longer accepts it."""
+    try:
+        return load_policy(content)
+    except PolicyError:
+        return None
+
+
+def gather(settings: Settings, job_id: uuid.UUID, outcome: TrialOutcome) -> Evidence | None:
+    """Collect what a try left behind, when the attempt can end on it. Never raises.
+
+    A result must not be lost to its own evidence, so anything that goes wrong here is logged and the
+    attempt is recorded without evidence, which the API then reports as not collected.
+    """
+    try:
+        with session_scope() as session:
+            job = session.get_one(Job, job_id)
+            if outcome.rewards is None and job.try_no + 1 < MAX_TRIES:
+                return None  # this try will be repeated; the last one leaves the evidence
+            task = job.attempt.task_version
+            policies = [
+                (version.id, _readable(version.content))
+                for version in policies_for(session, task.meta.get("repo", ""))
+            ]
+            task_dir, start, attempt_id, try_no = (
+                Path(task.path),
+                task.meta.get("start_commit"),
+                job.attempt_id,
+                job.try_no,
+            )
+        return evidence_store.collect(
+            outcome.trial_dir, task_dir, start, attempt_id, try_no, policies, settings
+        )
+    except Exception:
+        log.exception(
+            "the evidence of job %s could not be collected; its result is recorded without it", job_id
+        )
+        return None
+
+
+def relay_events(attempt_id: uuid.UUID, try_no: int, path: Path, offset: int) -> int:
+    """Copy the lifecycle lines Harbor's plugin has written since `offset` into the database.
+
+    Returns the offset to continue from. Never raises: a monitor that cannot be read or stored must
+    not stop the trial it watches. A line that is not a known event is skipped.
+    """
+    try:
+        with path.open("rb") as written:
+            written.seek(offset)
+            chunk = written.read()
+        complete = chunk[: chunk.rfind(b"\n") + 1]  # a line still being written waits for the next call
+        events = []
+        for line in complete.splitlines():
+            try:
+                entry = json.loads(line)
+                event, at = entry["event"], datetime.fromisoformat(entry["at"])
+            except (ValueError, TypeError, KeyError):
+                continue
+            if event in HARBOR_EVENTS and EARLIEST_EVENT_YEAR <= at.year <= LATEST_EVENT_YEAR:
+                events.append((event, at))
+        if events:
+            with session_scope() as session:
+                for event, at in events:
+                    emit(session, attempt_id, try_no, event, at)
+        return offset + len(complete)
+    except FileNotFoundError:
+        return offset  # Harbor has not started the trial yet
+    except Exception:
+        log.warning("could not relay lifecycle events from %s", path, exc_info=True)
+        return offset
 
 
 def _cancel_requested(attempt_id: uuid.UUID) -> bool:
@@ -159,7 +283,7 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
     with session_scope() as session:
         job = session.get_one(Job, job_id)
         attempt = job.attempt
-        attempt_id = attempt.id
+        attempt_id, try_no = attempt.id, job.try_no
         problem = task_problem(attempt)
         spec = None
         if problem is None:
@@ -189,11 +313,13 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
 
     process = runner.launch(spec)
     cancelled = False
+    events, relayed = runner.events_path(spec.job_name), 0
     try:
         with session_scope() as session:
             session.execute(update(Job).where(Job.id == job_id).values(harbor_pid=process.pid))
         while process.poll() is None:
             time.sleep(POLL_SECONDS)
+            relayed = relay_events(attempt_id, try_no, events, relayed)
             if not cancelled and _cancel_requested(attempt_id):
                 runner.stop(spec.job_name)
                 cancelled = True
@@ -204,9 +330,11 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
         runner.remove_leftovers(spec.job_name)
         raise
 
+    relay_events(attempt_id, try_no, events, relayed)
     outcome = runner.collect(spec.job_name)
+    evidence = None if cancelled else gather(runner.settings, job_id, outcome)
     with session_scope() as session:
-        record(session, job_id, outcome, cancelled=cancelled)
+        record(session, job_id, outcome, cancelled=cancelled, evidence=evidence)
     runner.remove_leftovers(spec.job_name)  # only after the result is safely stored; best effort
 
 
@@ -214,14 +342,24 @@ def reconcile(runner: HarborRunner) -> int:
     """Recover jobs a previous worker left running. Safe because only one worker can hold the lock."""
     with session_scope() as session:
         orphans = [
-            (job.id, job_name(job.attempt_id, job.try_no))
+            (job.id, job.attempt_id, job.try_no, job_name(job.attempt_id, job.try_no))
             for job in session.scalars(select(Job).where(Job.state == "running"))
         ]
-    for job_id, name in orphans:
+    for job_id, attempt_id, try_no, name in orphans:
         runner.stop(name)  # found by its job name, so a missing or reused pid does not matter
+        relay_events(
+            attempt_id, try_no, runner.events_path(name), 0
+        )  # from the start: repeats change nothing
         outcome = runner.collect(name)
+        evidence = gather(runner.settings, job_id, outcome)
         with session_scope() as session:
-            record(session, job_id, outcome, error="the worker stopped while this trial was running")
+            record(
+                session,
+                job_id,
+                outcome,
+                error="the worker stopped while this trial was running",
+                evidence=evidence,
+            )
         runner.remove_leftovers(name)
     return len(orphans)
 
