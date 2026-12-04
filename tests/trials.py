@@ -5,6 +5,9 @@ The diff is a real patch against the demo task's start commit, so the Guardian c
 
 import json
 import re
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +20,7 @@ from agenteval.evidence import Evidence, collect
 from agenteval.experiments import create_experiment, start_experiment
 from agenteval.guardian import add_policy, load_policy, policies_for, read_policy
 from agenteval.harbor import TrialOutcome
-from agenteval.models import AgentConfig, Attempt, DatasetVersion, Job
+from agenteval.models import AgentConfig, Attempt, DatasetVersion, Experiment, Job
 from agenteval.queue import claim
 from agenteval.states import transition
 from agenteval.worker import record
@@ -160,3 +163,60 @@ def end_attempt(
     session.commit()
     session.expire_all()
     return session.get_one(Attempt, job.attempt_id)
+
+
+UNSCORED = "unscored"  # a trial that finished without a score for the primary check
+Verdict = Callable[[str, str, int], bool | str | None]
+
+
+def graded_experiment(
+    session: Session,
+    dataset: DatasetVersion,
+    agents: Sequence[AgentConfig],
+    name: str,
+    verdict: Verdict,
+    attempts: int = 1,
+    cost: dict[str, Decimal] | None = None,
+    seconds: dict[str, float] | None = None,
+) -> Experiment:
+    """An experiment run to its end without a container, recorded as the worker records a trial.
+
+    `verdict(agent, task, attempt_no)` says how each trial ended: True met every check, False missed the
+    primary one, UNSCORED finished with no score for it, and None left no verdict at all (an
+    infrastructure failure). `cost` and `seconds` are per agent name; an agent left out records no cost.
+    """
+    experiment = create_experiment(session, name, dataset.id, [agent.id for agent in agents], attempts)
+    start_experiment(session, experiment.id)
+    while (job := claim(session)) is not None:
+        attempt = job.attempt
+        agent, task = attempt.run.agent_config.name, attempt.task_version
+        started = datetime.now(UTC) - timedelta(seconds=(seconds or {}).get(agent, 0.0))
+        transition(session, Attempt, attempt.id, "running", started_at=started)
+        result = verdict(agent, task.task_key, attempt.attempt_no)
+        if result is None:
+            record(session, job.id, TrialOutcome(), retry=False)
+            continue
+        rewards = {evaluator["id"]: 1.0 for evaluator in task.evaluators}
+        if result is False:
+            rewards[task.primary_evaluator] = 0.0
+        elif result == UNSCORED:
+            del rewards[task.primary_evaluator]
+        record(session, job.id, TrialOutcome(rewards=rewards, cost_usd=(cost or {}).get(agent)))
+    session.commit()
+    session.expire_all()
+    return session.get_one(Experiment, experiment.id)
+
+
+def mixed_outcomes(session: Session, bench: DatasetVersion, agents: dict[str, AgentConfig]) -> Experiment:
+    """Experiment `full` on the four-task dataset: oracle solves every task and fixture-wrong-fix none;
+    nop misses two tasks, and its other two attempts were never graded (one unscored, one without a verdict)."""
+    order = sorted(member.task_version.task_key for member in bench.members)
+
+    def verdict(agent: str, task: str, _: int) -> bool | str | None:
+        if agent != "nop":
+            return agent == "oracle"
+        return (False, False, UNSCORED, None)[order.index(task)]
+
+    chosen = [agents[name] for name in ("oracle", "fixture-wrong-fix", "nop")]
+    seconds = {"oracle": 30.0, "fixture-wrong-fix": 10.0, "nop": 20.0}
+    return graded_experiment(session, bench, chosen, "full", verdict, seconds=seconds)

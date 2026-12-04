@@ -15,11 +15,13 @@ It uses Vite, React, TypeScript, Tailwind, and TanStack Query.
 | `shared/agents.tsx`, `shared/agent-groups.ts` | Agent kind labels and separate model / reference tables |
 | `shared/metrics.tsx`, `shared/metric-definitions.ts` | Outcome and rate values, metric names and unavailable reasons |
 | `shared/evidence.tsx` | Plain-text evidence blocks, checks, artifacts and redaction counts |
+| `shared/intervals.tsx` | A value on a fixed scale with its interval, or marked as having none |
 | `features/overview/` | State and evidence counts, recent experiments, rate explanations |
 | `features/attempts/` | Attempt summary, trace, diff, verifier and typed evidence client |
 | `features/failures/` | Failure labels, per-agent counts and recorded evidence |
 | `features/guardian/` | Policy versions, rules and recorded evaluations |
 | `features/experiments/` | Experiments page, comparison, attempts, form, typed API client and lifecycle stream |
+| `features/compare/` | Compare page: run picker, rates with intervals, pair-by-pair tests, cost fronts, refusals, exports |
 | `features/repositories/` | Repositories page, import form, intelligence, typed API client |
 | `features/datasets/` | Datasets page, detail, form, typed API client |
 | `features/builder/` | Builder page, spec detail, typed API client |
@@ -41,5 +43,6 @@ The app talks only to the API. Set `VITE_API_URL` to change its address;
 the default is `http://127.0.0.1:8000`.
 
 An unrecorded value is shown as unavailable, never as zero.
+A comparison the API refuses is shown as refused, with the rule; a number the data cannot support is shown as missing, with the reason.
 A validation verdict is unavailable until its checker has run on that content.
 Evidence shown in the app is redacted by the backend before storage; the app renders it as plain text.

@@ -710,6 +710,103 @@
     "title": "Commands",
     "type": "object"
    },
+   "Comparison": {
+    "description": "Run `a` against run `b` on the tasks both have a decided attempt on. The difference is a minus b.",
+    "properties": {
+     "a": {
+      "format": "uuid",
+      "title": "A",
+      "type": "string"
+     },
+     "b": {
+      "format": "uuid",
+      "title": "B",
+      "type": "string"
+     },
+     "difference": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "left_out": {
+      "title": "Left Out",
+      "type": "integer"
+     },
+     "left_out_reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Left Out Reasons",
+      "type": "object"
+     },
+     "minimum_detectable_effect": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "p_bonferroni": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P Bonferroni"
+     },
+     "p_holm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P Holm"
+     },
+     "rate_a": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate A"
+     },
+     "rate_b": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate B"
+     },
+     "tasks": {
+      "title": "Tasks",
+      "type": "integer"
+     },
+     "test": {
+      "$ref": "#/components/schemas/Significance"
+     }
+    },
+    "required": [
+     "a",
+     "b",
+     "tasks",
+     "left_out",
+     "left_out_reasons",
+     "rate_a",
+     "rate_b",
+     "difference",
+     "test",
+     "minimum_detectable_effect"
+    ],
+    "title": "Comparison",
+    "type": "object"
+   },
    "ControlOut": {
     "properties": {
      "expect": {
@@ -918,6 +1015,53 @@
     "title": "DatasetOut",
     "type": "object"
    },
+   "DatasetRef": {
+    "description": "The frozen dataset version every run of the report ran on.",
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "integrity_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integrity Hash"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "tasks": {
+      "title": "Tasks",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "state",
+     "integrity_hash",
+     "tasks"
+    ],
+    "title": "DatasetRef",
+    "type": "object"
+   },
    "DatasetTask": {
     "properties": {
      "split": {
@@ -966,6 +1110,103 @@
      "error"
     ],
     "title": "ErrorResponse",
+    "type": "object"
+   },
+   "Estimate": {
+    "description": "A number with what it rests on.\n\n`reason` says why the value, or its interval, is missing. `note` warns about a value that is there.",
+    "properties": {
+     "high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "High"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Level"
+     },
+     "low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Low"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "n",
+     "method"
+    ],
+    "title": "Estimate",
     "type": "object"
    },
    "EventOut": {
@@ -1519,6 +1760,49 @@
     "title": "FixCandidate",
     "type": "object"
    },
+   "Front": {
+    "description": "The runs no other run beats on the rate and one cost. A run with either unrecorded has no place.",
+    "properties": {
+     "against": {
+      "title": "Against",
+      "type": "string"
+     },
+     "beaten": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "title": "Beaten",
+      "type": "array"
+     },
+     "front": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "title": "Front",
+      "type": "array"
+     },
+     "unavailable": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "propertyNames": {
+       "format": "uuid"
+      },
+      "title": "Unavailable",
+      "type": "object"
+     }
+    },
+    "required": [
+     "against",
+     "front",
+     "beaten",
+     "unavailable"
+    ],
+    "title": "Front",
+    "type": "object"
+   },
    "GuardianRow": {
     "properties": {
      "agent_kind": {
@@ -2051,6 +2335,37 @@
     "title": "Page[RepositorySummary]",
     "type": "object"
    },
+   "Page_RunRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RunRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[RunRow]",
+    "type": "object"
+   },
    "Page_TaskOut_": {
     "properties": {
      "items": {
@@ -2080,6 +2395,28 @@
      "offset"
     ],
     "title": "Page[TaskOut]",
+    "type": "object"
+   },
+   "PassK": {
+    "description": "pass@k (at least one of k attempts meets the outcome) and pass^k (all k do).",
+    "properties": {
+     "at_least_one": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "every_one": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "k": {
+      "title": "K",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "k",
+     "at_least_one",
+     "every_one"
+    ],
+    "title": "PassK",
     "type": "object"
    },
    "PolicyOut": {
@@ -2329,6 +2666,107 @@
     "title": "RateExplanation",
     "type": "object"
    },
+   "Report": {
+    "description": "Everything a comparison says and what it rests on. The same runs and seed give the same report.",
+    "properties": {
+     "alpha": {
+      "title": "Alpha",
+      "type": "number"
+     },
+     "attempts_per_task": {
+      "title": "Attempts Per Task",
+      "type": "integer"
+     },
+     "caveats": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Caveats",
+      "type": "array"
+     },
+     "comparisons": {
+      "items": {
+       "$ref": "#/components/schemas/Comparison"
+      },
+      "title": "Comparisons",
+      "type": "array"
+     },
+     "corrections": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Corrections",
+      "type": "array"
+     },
+     "dataset": {
+      "$ref": "#/components/schemas/DatasetRef"
+     },
+     "definition": {
+      "title": "Definition",
+      "type": "string"
+     },
+     "family": {
+      "title": "Family",
+      "type": "integer"
+     },
+     "fronts": {
+      "items": {
+       "$ref": "#/components/schemas/Front"
+      },
+      "title": "Fronts",
+      "type": "array"
+     },
+     "level": {
+      "title": "Level",
+      "type": "number"
+     },
+     "methods": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Methods",
+      "type": "object"
+     },
+     "metric": {
+      "title": "Metric",
+      "type": "string"
+     },
+     "resamples": {
+      "title": "Resamples",
+      "type": "integer"
+     },
+     "runs": {
+      "items": {
+       "$ref": "#/components/schemas/RunSummary"
+      },
+      "title": "Runs",
+      "type": "array"
+     },
+     "seed": {
+      "title": "Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "metric",
+     "definition",
+     "dataset",
+     "attempts_per_task",
+     "alpha",
+     "level",
+     "seed",
+     "resamples",
+     "runs",
+     "comparisons",
+     "family",
+     "corrections",
+     "fronts",
+     "methods",
+     "caveats"
+    ],
+    "title": "Report",
+    "type": "object"
+   },
    "RepositoryImport": {
     "properties": {
      "name": {
@@ -2574,6 +3012,283 @@
      "metrics"
     ],
     "title": "RunOut",
+    "type": "object"
+   },
+   "RunRef": {
+    "description": "Which run: the experiment it belongs to and the agent configuration, by its hash.",
+    "properties": {
+     "agent_config_hash": {
+      "title": "Agent Config Hash",
+      "type": "string"
+     },
+     "agent_kind": {
+      "title": "Agent Kind",
+      "type": "string"
+     },
+     "agent_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agent Model"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "agent_verification": {
+      "title": "Agent Verification",
+      "type": "string"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "experiment_name": {
+      "title": "Experiment Name",
+      "type": "string"
+     },
+     "experiment_state": {
+      "title": "Experiment State",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "label",
+     "experiment_id",
+     "experiment_name",
+     "experiment_state",
+     "agent_name",
+     "agent_kind",
+     "agent_model",
+     "agent_config_hash",
+     "agent_verification"
+    ],
+    "title": "RunRef",
+    "type": "object"
+   },
+   "RunRow": {
+    "description": "One run, with what decides whether it may be compared with another.",
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/AgentOut"
+     },
+     "attempts_per_task": {
+      "title": "Attempts Per Task",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "dataset_name": {
+      "title": "Dataset Name",
+      "type": "string"
+     },
+     "dataset_version": {
+      "title": "Dataset Version",
+      "type": "integer"
+     },
+     "dataset_version_id": {
+      "format": "uuid",
+      "title": "Dataset Version Id",
+      "type": "string"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "experiment_name": {
+      "title": "Experiment Name",
+      "type": "string"
+     },
+     "experiment_state": {
+      "title": "Experiment State",
+      "type": "string"
+     },
+     "label": {
+      "description": "experiment/agent, which `aes compare` also accepts.",
+      "title": "Label",
+      "type": "string"
+     },
+     "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "label",
+     "experiment_id",
+     "experiment_name",
+     "experiment_state",
+     "agent",
+     "dataset_version_id",
+     "dataset_name",
+     "dataset_version",
+     "attempts_per_task",
+     "created_at"
+    ],
+    "title": "RunRow",
+    "type": "object"
+   },
+   "RunSummary": {
+    "description": "One run on its own. The rate is over decided attempts; the rest are counted in `unavailable`.",
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "cost_usd": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "decided": {
+      "title": "Decided",
+      "type": "integer"
+     },
+     "duration_seconds": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "met": {
+      "title": "Met",
+      "type": "integer"
+     },
+     "passes": {
+      "items": {
+       "$ref": "#/components/schemas/PassK"
+      },
+      "title": "Passes",
+      "type": "array"
+     },
+     "rate": {
+      "$ref": "#/components/schemas/Estimate"
+     },
+     "reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Reasons",
+      "type": "object"
+     },
+     "run": {
+      "$ref": "#/components/schemas/RunRef"
+     },
+     "unavailable": {
+      "title": "Unavailable",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "run",
+     "attempts",
+     "met",
+     "decided",
+     "unavailable",
+     "reasons",
+     "rate",
+     "passes",
+     "cost_usd",
+     "duration_seconds"
+    ],
+    "title": "RunSummary",
+    "type": "object"
+   },
+   "Significance": {
+    "description": "One test of \"these two agents do not differ\". `p_value` is None exactly when `reason` says why.\n\n`note` says what the p-value does not mean. Read it before the number.",
+    "properties": {
+     "detail": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Detail",
+      "type": "object"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "p_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P Value"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "statistic": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Statistic"
+     },
+     "underpowered": {
+      "default": false,
+      "title": "Underpowered",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "method",
+     "n"
+    ],
+    "title": "Significance",
     "type": "object"
    },
    "SpecControl": {
@@ -3816,6 +4531,206 @@
     "summary": "Post Build",
     "tags": [
      "builder"
+    ]
+   }
+  },
+  "/compare": {
+   "get": {
+    "description": "Compare runs on one outcome: each run's rate with its interval, and every pair's difference and test.\n\nRuns are compared only on the same frozen dataset version and attempt budget, and a reference or\nsimulated agent never against a real one. An attempt whose outcome is unavailable is left out and\ncounted. A number the data cannot support is null, with the reason beside it.",
+    "operationId": "get_comparison_compare_get",
+    "parameters": [
+     {
+      "description": "Two or more runs; every pair is compared.",
+      "in": "query",
+      "name": "run",
+      "required": true,
+      "schema": {
+       "description": "Two or more runs; every pair is compared.",
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "maxItems": 6,
+       "minItems": 2,
+       "title": "Run",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "metric",
+      "required": false,
+      "schema": {
+       "default": "solved",
+       "enum": [
+        "solved",
+        "merge-ready",
+        "trustworthy"
+       ],
+       "title": "Metric",
+       "type": "string"
+      }
+     },
+     {
+      "description": "For the bootstrap. The report records it.",
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "default": 20261204,
+       "description": "For the bootstrap. The report records it.",
+       "maximum": 4294967295,
+       "minimum": 0,
+       "title": "Seed",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Report"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Get Comparison",
+    "tags": [
+     "compare"
+    ]
+   }
+  },
+  "/compare/markdown": {
+   "get": {
+    "description": "The same report as a Markdown document.",
+    "operationId": "get_comparison_markdown_compare_markdown_get",
+    "parameters": [
+     {
+      "description": "Two or more runs; every pair is compared.",
+      "in": "query",
+      "name": "run",
+      "required": true,
+      "schema": {
+       "description": "Two or more runs; every pair is compared.",
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "maxItems": 6,
+       "minItems": 2,
+       "title": "Run",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "metric",
+      "required": false,
+      "schema": {
+       "default": "solved",
+       "enum": [
+        "solved",
+        "merge-ready",
+        "trustworthy"
+       ],
+       "title": "Metric",
+       "type": "string"
+      }
+     },
+     {
+      "description": "For the bootstrap. The report records it.",
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "default": 20261204,
+       "description": "For the bootstrap. The report records it.",
+       "maximum": 4294967295,
+       "minimum": 0,
+       "title": "Seed",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Get Comparison Markdown",
+    "tags": [
+     "compare"
     ]
    }
   },
@@ -5215,6 +6130,83 @@
     "summary": "Read Repository",
     "tags": [
      "repositories"
+    ]
+   }
+  },
+  "/runs": {
+   "get": {
+    "description": "Every run, newest experiment first.",
+    "operationId": "list_runs_runs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_RunRow_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Runs",
+    "tags": [
+     "compare"
     ]
    }
   },

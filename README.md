@@ -6,14 +6,17 @@ that measures, compares and improves the reliability of AI coding agents.
 > We do not build another AI coding assistant. We build the infrastructure that
 > measures, controls, compares and improves the reliability of AI coding assistants.
 
-**Status: M3 complete (evidence, traces, failure analysis and the Architecture
-Guardian).** Evaluation tasks are generated from small specs and proved on real
-containers before they can enter a frozen dataset. Every attempt that ends
-leaves its evidence, redacted: the trajectory, the diff, the verifier's output,
-labels saying why it fell short, and the result of the repository's architecture
-rules. Merge-ready and trustworthy need judges, which do not exist yet, so they
-are shown as unavailable, never as zero. Real agents (Codex, Claude Code) are
-not wired in yet.
+**Status: M4 complete (statistics and the comparison of runs).** Evaluation tasks
+are generated from small specs and proved on real containers before they can
+enter a frozen dataset. Every attempt that ends leaves its evidence, redacted:
+the trajectory, the diff, the verifier's output, labels saying why it fell short,
+and the result of the repository's architecture rules. Two runs are compared
+task by task, with an interval beside every rate; a comparison that must not be
+made is refused with the rule's name, and a number the data cannot support is
+replaced by the reason. Merge-ready and trustworthy need judges, which do not
+exist yet, so they are shown as unavailable, never as zero. Real agents (Codex,
+Claude Code) are not wired in yet, so every number so far comes from
+deterministic agents and is evidence about none.
 [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) says what is
 implemented, tested, blocked and planned. Nothing here reports a result that was
 not produced by a command run in this repository.
@@ -22,8 +25,8 @@ not produced by a command run in this repository.
 
 | Path | What it is |
 |---|---|
-| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments, evidence ingest with redaction, failure rules, architecture policies. |
-| `web/` | The web app: overview, experiments, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
+| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments, evidence ingest with redaction, failure rules, architecture policies, statistics and the comparison of runs. |
+| `web/` | The web app: overview, experiments, comparing runs, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
 | `tests/` | Unit, database and API tests, plus end-to-end tests that run real containers. |
 | `demo/ledgerly/` | A small invoice and ledger package. `build.sh` rebuilds its 17-commit git history with identical commit ids every time. |
 | `demo/specs/` | One small hand-written spec per task: two commits, the hidden tests, and the control changes. |
@@ -63,6 +66,13 @@ Then, each in its own terminal:
 make api                          # control plane on http://127.0.0.1:8000 (API docs at /docs)
 make worker                       # the only process that talks to Docker
 (cd web && npm install) && make web   # the page on http://127.0.0.1:5173
+```
+
+To compare runs once an experiment has ended, by `experiment/agent` or by run id:
+
+```bash
+uv run aes compare m3-evidence/oracle m3-evidence/nop          # a Markdown report
+uv run aes compare m3-evidence/oracle m3-evidence/nop --json   # the same report as the API returns it
 ```
 
 The agents available today are Harbor's `oracle` and `nop` and a fixture agent

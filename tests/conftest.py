@@ -83,6 +83,19 @@ def frozen(session: Session) -> DatasetVersion:
 
 
 @pytest.fixture
+def bench(session: Session) -> DatasetVersion:
+    """Four of the demo tasks in a frozen dataset version: enough tasks to pair two agents on."""
+    task_dirs = sorted(path.parent for path in DEMO_TASK.parent.glob("*/task.toml"))[:4]
+    tasks = [import_task(session, task_dir, get_settings()) for task_dir in task_dirs]
+    for task in tasks:
+        approve(session, task)
+    dataset = create_dataset_version(session, "bench", tasks)
+    freeze_dataset(session, dataset)
+    session.commit()
+    return dataset
+
+
+@pytest.fixture
 def agents(session: Session) -> dict[str, AgentConfig]:
     found = {agent.name: agent for agent in seed_agents(session)}
     session.commit()

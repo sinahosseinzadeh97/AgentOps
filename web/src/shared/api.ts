@@ -36,19 +36,30 @@ function describe(body: unknown, fallback: string): Schemas['ErrorDetail'] {
   return { code: 'http_error', message: fallback }
 }
 
-export async function request<T>(path: string, init?: RequestInit, alsoAccept: number[] = []): Promise<T> {
-  let response: Response
+async function send(path: string, init?: RequestInit): Promise<Response> {
   try {
-    response = await fetch(API_URL + path, { ...init, headers: { 'Content-Type': 'application/json' } })
+    return await fetch(API_URL + path, { ...init, headers: { 'Content-Type': 'application/json' } })
   } catch {
     throw new ApiError('unreachable', `The API at ${API_URL} is not answering. Start it with "make api".`, 0)
   }
+}
+
+export async function request<T>(path: string, init?: RequestInit, alsoAccept: number[] = []): Promise<T> {
+  const response = await send(path, init)
   const body: T = await response.json().catch(() => null)
   if (!response.ok && !alsoAccept.includes(response.status)) {
     const { code, message } = describe(body, response.statusText)
     throw new ApiError(code, message, response.status)
   }
   return body
+}
+
+/** A response that is text, such as a Markdown export. A refusal still arrives in the JSON envelope. */
+export async function requestText(path: string): Promise<string> {
+  const response = await send(path)
+  if (response.ok) return response.text()
+  const { code, message } = describe(await response.json().catch(() => null), response.statusText)
+  throw new ApiError(code, message, response.status)
 }
 
 export const post = (body?: unknown): RequestInit => ({

@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
 
-export type View = 'overview' | 'experiments' | 'attempt' | 'failures' | 'guardian' | 'repositories' | 'datasets' | 'builder'
+export type View = 'overview' | 'experiments' | 'compare' | 'attempt' | 'failures' | 'guardian' | 'repositories' | 'datasets' | 'builder'
 type SelectionView = Exclude<View, 'overview'>
-type Selection = 'experiment' | 'attempt' | 'label' | 'policy' | 'repository' | 'dataset' | 'spec'
+type Selection = 'experiment' | 'runs' | 'attempt' | 'label' | 'policy' | 'repository' | 'dataset' | 'spec'
 
 const SELECTIONS: Record<SelectionView, Selection> = {
   experiments: 'experiment',
+  compare: 'runs',
   attempt: 'attempt',
   failures: 'label',
   guardian: 'policy',
@@ -42,7 +43,7 @@ function viewUrl(next: View): URL {
 
 export function useView(): [View, (view: View) => void] {
   const name = useSearch().get('view')
-  const view = name === 'overview' || name === 'experiments' || name === 'attempt' || name === 'failures' ||
+  const view = name === 'overview' || name === 'experiments' || name === 'compare' || name === 'attempt' || name === 'failures' ||
     name === 'guardian' || name === 'repositories' || name === 'datasets' || name === 'builder' ? name : 'overview'
   return [view, (next) => update(viewUrl(next), false)]
 }

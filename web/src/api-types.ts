@@ -161,6 +161,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description Compare runs on one outcome: each run's rate with its interval, and every pair's difference and test.
+         *
+         *     Runs are compared only on the same frozen dataset version and attempt budget, and a reference or
+         *     simulated agent never against a real one. An attempt whose outcome is unavailable is left out and
+         *     counted. A number the data cannot support is null, with the reason beside it.
+         */
+        get: operations["get_comparison_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compare/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison Markdown
+         * @description The same report as a Markdown document.
+         */
+        get: operations["get_comparison_markdown_compare_markdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets": {
         parameters: {
             query?: never;
@@ -499,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description Every run, newest experiment first.
+         */
+        get: operations["list_runs_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{run_id}/explain/{metric}": {
         parameters: {
             query?: never;
@@ -810,6 +874,41 @@ export interface components {
             /** Test */
             test: components["schemas"]["Command"][];
         };
+        /**
+         * Comparison
+         * @description Run `a` against run `b` on the tasks both have a decided attempt on. The difference is a minus b.
+         */
+        Comparison: {
+            /**
+             * A
+             * Format: uuid
+             */
+            a: string;
+            /**
+             * B
+             * Format: uuid
+             */
+            b: string;
+            difference: components["schemas"]["Estimate"];
+            /** Left Out */
+            left_out: number;
+            /** Left Out Reasons */
+            left_out_reasons: {
+                [key: string]: number;
+            };
+            minimum_detectable_effect: components["schemas"]["Estimate"];
+            /** P Bonferroni */
+            p_bonferroni?: number | null;
+            /** P Holm */
+            p_holm?: number | null;
+            /** Rate A */
+            rate_a: number | null;
+            /** Rate B */
+            rate_b: number | null;
+            /** Tasks */
+            tasks: number;
+            test: components["schemas"]["Significance"];
+        };
         /** ControlOut */
         ControlOut: {
             /** Expect */
@@ -886,6 +985,27 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * DatasetRef
+         * @description The frozen dataset version every run of the report ran on.
+         */
+        DatasetRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Integrity Hash */
+            integrity_hash: string | null;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
+            /** Tasks */
+            tasks: number;
+            /** Version */
+            version: number;
+        };
         /** DatasetTask */
         DatasetTask: {
             /** Split */
@@ -911,6 +1031,32 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorDetail"];
+        };
+        /**
+         * Estimate
+         * @description A number with what it rests on.
+         *
+         *     `reason` says why the value, or its interval, is missing. `note` warns about a value that is there.
+         */
+        Estimate: {
+            /** High */
+            high?: number | null;
+            /** Level */
+            level?: number | null;
+            /** Low */
+            low?: number | null;
+            /** Method */
+            method: string;
+            /** N */
+            n: number;
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Value */
+            value: number | null;
         };
         /** EventOut */
         EventOut: {
@@ -1148,6 +1294,22 @@ export interface components {
             /** Test Files */
             test_files: string[];
         };
+        /**
+         * Front
+         * @description The runs no other run beats on the rate and one cost. A run with either unrecorded has no place.
+         */
+        Front: {
+            /** Against */
+            against: string;
+            /** Beaten */
+            beaten: string[];
+            /** Front */
+            front: string[];
+            /** Unavailable */
+            unavailable: {
+                [key: string]: string;
+            };
+        };
         /** GuardianRow */
         GuardianRow: {
             /**
@@ -1373,6 +1535,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[RunRow] */
+        Page_RunRow_: {
+            /** Items */
+            items: components["schemas"]["RunRow"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** Page[TaskOut] */
         Page_TaskOut_: {
             /** Items */
@@ -1383,6 +1556,16 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /**
+         * PassK
+         * @description pass@k (at least one of k attempts meets the outcome) and pass^k (all k do).
+         */
+        PassK: {
+            at_least_one: components["schemas"]["Estimate"];
+            every_one: components["schemas"]["Estimate"];
+            /** K */
+            k: number;
         };
         /** PolicyOut */
         PolicyOut: {
@@ -1486,6 +1669,43 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * Report
+         * @description Everything a comparison says and what it rests on. The same runs and seed give the same report.
+         */
+        Report: {
+            /** Alpha */
+            alpha: number;
+            /** Attempts Per Task */
+            attempts_per_task: number;
+            /** Caveats */
+            caveats: string[];
+            /** Comparisons */
+            comparisons: components["schemas"]["Comparison"][];
+            /** Corrections */
+            corrections: string[];
+            dataset: components["schemas"]["DatasetRef"];
+            /** Definition */
+            definition: string;
+            /** Family */
+            family: number;
+            /** Fronts */
+            fronts: components["schemas"]["Front"][];
+            /** Level */
+            level: number;
+            /** Methods */
+            methods: {
+                [key: string]: string;
+            };
+            /** Metric */
+            metric: string;
+            /** Resamples */
+            resamples: number;
+            /** Runs */
+            runs: components["schemas"]["RunSummary"][];
+            /** Seed */
+            seed: number;
+        };
         /** RepositoryImport */
         RepositoryImport: {
             /** Name */
@@ -1578,6 +1798,135 @@ export interface components {
              * @description solved / graded; null when nothing is graded.
              */
             solved_rate: number | null;
+        };
+        /**
+         * RunRef
+         * @description Which run: the experiment it belongs to and the agent configuration, by its hash.
+         */
+        RunRef: {
+            /** Agent Config Hash */
+            agent_config_hash: string;
+            /** Agent Kind */
+            agent_kind: string;
+            /** Agent Model */
+            agent_model: string | null;
+            /** Agent Name */
+            agent_name: string;
+            /** Agent Verification */
+            agent_verification: string;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Experiment Name */
+            experiment_name: string;
+            /** Experiment State */
+            experiment_state: string;
+            /** Label */
+            label: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RunRow
+         * @description One run, with what decides whether it may be compared with another.
+         */
+        RunRow: {
+            agent: components["schemas"]["AgentOut"];
+            /** Attempts Per Task */
+            attempts_per_task: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dataset Name */
+            dataset_name: string;
+            /** Dataset Version */
+            dataset_version: number;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Experiment Name */
+            experiment_name: string;
+            /** Experiment State */
+            experiment_state: string;
+            /**
+             * Label
+             * @description experiment/agent, which `aes compare` also accepts.
+             */
+            label: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RunSummary
+         * @description One run on its own. The rate is over decided attempts; the rest are counted in `unavailable`.
+         */
+        RunSummary: {
+            /** Attempts */
+            attempts: number;
+            cost_usd: components["schemas"]["Estimate"];
+            /** Decided */
+            decided: number;
+            duration_seconds: components["schemas"]["Estimate"];
+            /** Met */
+            met: number;
+            /** Passes */
+            passes: components["schemas"]["PassK"][];
+            rate: components["schemas"]["Estimate"];
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            run: components["schemas"]["RunRef"];
+            /** Unavailable */
+            unavailable: number;
+        };
+        /**
+         * Significance
+         * @description One test of "these two agents do not differ". `p_value` is None exactly when `reason` says why.
+         *
+         *     `note` says what the p-value does not mean. Read it before the number.
+         */
+        Significance: {
+            /** Detail */
+            detail?: {
+                [key: string]: number;
+            };
+            /** Method */
+            method: string;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** P Value */
+            p_value?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Statistic */
+            statistic?: number | null;
+            /**
+             * Underpowered
+             * @default false
+             */
+            underpowered: boolean;
         };
         /** SpecControl */
         SpecControl: {
@@ -2212,6 +2561,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_comparison_compare_get: {
+        parameters: {
+            query: {
+                /** @description Two or more runs; every pair is compared. */
+                run: string[];
+                metric?: "solved" | "merge-ready" | "trustworthy";
+                /** @description For the bootstrap. The report records it. */
+                seed?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_comparison_markdown_compare_markdown_get: {
+        parameters: {
+            query: {
+                /** @description Two or more runs; every pair is compared. */
+                run: string[];
+                metric?: "solved" | "merge-ready" | "trustworthy";
+                /** @description For the bootstrap. The report records it. */
+                seed?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3177,6 +3632,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_runs_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RunRow_"];
                 };
             };
             /** @description Not Found */

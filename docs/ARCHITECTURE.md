@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified against the code: 2026-12-03, after M3.
+Last verified against the code: 2026-12-04, after M4.
 
 ## The pieces
 
@@ -25,8 +25,8 @@ flowchart LR
 
 | Piece | Trust | Does | Never |
 |---|---|---|---|
-| Web app (`web/`) | Trusted | Shows the overview, experiments, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence as anything but text |
-| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`) | Trusted | Validates requests, changes state, serves results and evidence; imports repositories and builds tasks with git plumbing | Touches Docker, runs repository code, or opens a trial folder |
+| Web app (`web/`) | Trusted | Shows the overview, experiments, comparisons of runs, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence as anything but text |
+| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`, `api_compare`) | Trusted | Validates requests, changes state, serves results, evidence and comparisons; imports repositories and builds tasks with git plumbing | Touches Docker, runs repository code, or opens a trial folder |
 | Command line (`aes`) | Trusted | Everything the API does, plus validation, which needs Docker | Skips a check the API applies: both call the same services |
 | Upstream checkers (subprocess) | Trusted tool | Check a task statically; run its controls in fresh offline containers | Write into this repository, or keep an image after the run |
 | Imported repository mirror | **Untrusted data** | Is read by `git ls-tree`, `cat-file` and `log` | Has any of its code, hooks or git configuration run |
@@ -97,6 +97,27 @@ reads an evaluator with no score is unavailable (ADR 0008). `GET
 /attempts/{id}/explain/{metric}` returns the evaluator results and artifacts behind
 one value.
 
+## How two runs are compared
+
+A run is one agent configuration within one experiment. `aes compare`, `GET /compare` and the
+Compare page all call `comparison.compare`, which stores nothing (ADR 0011):
+
+1. **The guard.** Every pair of the runs asked for must be on the same dataset version and attempt
+   budget, and a reference or simulated agent is never compared against a real one. A refusal's
+   error code is the rule.
+2. **Outcomes per task.** Each attempt is met, not met or unavailable (`metrics.attempt_metric`).
+   A run's rate is over its decided attempts, with a Wilson interval; the rest are counted.
+3. **Pairing.** Two runs are compared on the tasks both have a decided attempt on. A task either
+   lacks is left out and counted, with why. The effect is the mean per-task difference, with a
+   bootstrap interval that resamples tasks; the test is McNemar's with one attempt per task and
+   Cochran-Mantel-Haenszel with more. Holm and Bonferroni cover every pair of the report.
+4. **What the data cannot support is not shown.** A statistic whose assumptions fail is "not enough
+   data" with the reason; a cost nobody recorded is unavailable and gives a run no place on the
+   cost front.
+5. **The report states what it rests on**: the dataset version and its integrity hash, each run's
+   id and agent configuration hash, the methods, the corrections and the seed. `report.py` exports
+   it as JSON and as Markdown.
+
 ## States
 
 Every change is a compare-and-set `UPDATE` in `agenteval.states`: it names the
@@ -140,6 +161,12 @@ states a row may come from, so the loser of a race changes nothing.
 | A recorded policy version never changes | Database trigger | `tests/test_guardian.py` |
 | A task cannot join a dataset version while it is being frozen | Share lock in the membership trigger (migration 0003), row lock in `freeze_dataset` | `tests/test_datasets.py` |
 | Exactly one endpoint is `async`, it reaches the database through a thread, and it stops when nobody listens | `api_evidence.experiment_events` | `tests/test_api_evidence.py` |
+| Runs are compared only on the same dataset version and attempt budget, and never a reference or simulated agent against a real one | `comparison.check_comparable`, inside the one `compare` the API and the command line share | `tests/test_comparison.py`, `tests/test_api_compare.py` |
+| An attempt whose outcome is unavailable is left out of a comparison and counted, never treated as a failure | `comparison.pair`, `metrics.rate` | `tests/test_comparison.py` |
+| A statistic whose assumptions do not hold is "not enough data" with the reason, never a number | `stats.py` | `tests/test_stats.py` |
+| A cost that was not recorded is unavailable, and gives a run no place on the cost front | `comparison.recorded_mean`, `comparison._front` | `tests/test_comparison.py` |
+| The same runs and seed give the same report | Tasks in key order, a seed that is recorded | `tests/test_comparison.py` |
+| A stored name cannot add Markdown to an exported report | `report._plain` | `tests/test_comparison.py` |
 
 ## Where the code lives
 
@@ -155,13 +182,16 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/harbor.py` | The Harbor command line, scrubbed environment, result parsing, scoped cleanup |
 | `src/agenteval/worker.py` | Executing a job, relaying its phases, recording its outcome and evidence, cancellation, recovery |
 | `src/agenteval/experiments.py` | Create, start, cancel, roll up |
-| `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, and what makes one unavailable |
+| `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, what makes one unavailable, and one stored attempt's outcome |
+| `src/agenteval/stats.py` | The statistics, over scipy and statsmodels: no database, and "not enough data" where a method does not apply |
+| `src/agenteval/comparison.py` | Which runs may be compared, pairing them by task, what is left out, and the report |
+| `src/agenteval/report.py` | A comparison report as JSON-ready data and as Markdown |
 | `src/agenteval/redaction.py` | What counts as a secret, and removing it from text and JSON |
 | `src/agenteval/trajectory.py` | Reading ATIF 1.0 to 1.8: accepting a file, the counts taken at ingest, a page of steps |
 | `src/agenteval/evidence.py` | Collecting an ended attempt's evidence from the trial folder, storing it, reading it back verified |
 | `src/agenteval/classifier.py` | The failure rules |
 | `src/agenteval/guardian.py` | Policies: loading, versioning, the rules, and rebuilding changed files from a diff |
-| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; what they share |
+| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_compare.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; runs and their comparison; what they share |
 | `demo/ledgerly/history/`, `demo/specs/`, `demo/tasks/` | The demo repository's history, the hand-written specs, and the generated tasks |
 | `demo/policies/` | The demo repository's architecture policy |
 | `harbor_ext/` | The fixture agent, the lifecycle plugin and the Compose overlays Harbor loads |

@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from agenteval import api, api_evidence, api_insights, api_library
+from agenteval import api, api_compare, api_evidence, api_insights, api_library
 from agenteval.api import app
 from agenteval.db import session_scope
 from agenteval.experiments import cancel_experiment
@@ -392,7 +392,7 @@ def test_the_lifecycle_stream_is_the_only_async_endpoint() -> None:
     """ADR 0005: endpoints are synchronous and share services with the worker; the stream is the one exception."""
     routes = [
         route
-        for module in (api, api_library, api_evidence, api_insights)
+        for module in (api, api_library, api_evidence, api_insights, api_compare)
         for route in module.router.routes
         if isinstance(route, APIRoute)
     ]

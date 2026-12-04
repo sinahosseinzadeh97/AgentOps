@@ -1,8 +1,9 @@
-"""The `aes` command line: migrations, seeding, building tasks, datasets, policies, and the two processes."""
+"""The `aes` command line: migrations, seeding, building tasks, datasets, policies, comparing runs, and the two processes."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import signal
 import sys
@@ -11,12 +12,16 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from agenteval import metrics, stats
 from agenteval.agents import seed_agents
 from agenteval.builder import BuildError, build_benchmark, spec_dirs
+from agenteval.comparison import compare, resolve_run
 from agenteval.config import REPO_ROOT, get_settings
 from agenteval.db import session_scope
+from agenteval.experiments import ExperimentError
 from agenteval.guardian import PolicyError, add_policy, read_policy
 from agenteval.models import DatasetVersion, PolicyVersion, Repository
+from agenteval.report import to_json, to_markdown
 from agenteval.repos import RepoError, import_repository, profile_repository
 from agenteval.tasks import (
     TaskError,
@@ -178,6 +183,16 @@ def _policy_list() -> int:
     return 0
 
 
+def _compare(references: list[str], metric: str, seed: int, as_json: bool) -> int:
+    """Compare runs and print the report: Markdown to read, or the JSON the API returns."""
+    with session_scope() as session:
+        report = compare(session, [resolve_run(session, reference) for reference in references], metric, seed)
+    print(
+        json.dumps(to_json(report), indent=2) if as_json else to_markdown(report), end="\n" if as_json else ""
+    )
+    return 0
+
+
 def _api(port: int) -> int:
     import uvicorn
 
@@ -243,6 +258,17 @@ def main(argv: list[str] | None = None) -> int:
     ).add_subparsers(dest="action", required=True)
     policy.add_parser("add", help="record a policy file as a new version").add_argument("path", type=Path)
     policy.add_parser("list", help="recorded policy versions")
+    comparing = commands.add_parser(
+        "compare", help="compare runs on the same frozen dataset version and attempt budget"
+    )
+    comparing.add_argument("runs", nargs="+", metavar="RUN", help="a run id, or experiment/agent")
+    comparing.add_argument("--metric", default=metrics.SOLVED, choices=list(metrics.DEFINITIONS))
+    comparing.add_argument(
+        "--seed", type=int, default=stats.SEED, help="for the bootstrap; recorded in the report"
+    )
+    comparing.add_argument(
+        "--json", action="store_true", dest="as_json", help="the report as JSON, not Markdown"
+    )
     commands.add_parser("api", help="run the control plane").add_argument("--port", type=int, default=8000)
     commands.add_parser("worker", help="run the worker")
     args = parser.parse_args(argv)
@@ -274,12 +300,17 @@ def main(argv: list[str] | None = None) -> int:
                 return _policy_add(args.path)
             case "policy":
                 return _policy_list()
+            case "compare":
+                return _compare(args.runs, args.metric, args.seed, args.as_json)
             case "api":
                 return _api(args.port)
             case _:
                 return _worker()
     except (TaskError, BuildError, RepoError, PolicyError) as problem:
         print(f"error: {problem}", file=sys.stderr)
+        return 2
+    except ExperimentError as refused:  # its code is the rule that refused, so it is printed too
+        print(f"error: {refused.code}: {refused.message}", file=sys.stderr)
         return 2
 
 

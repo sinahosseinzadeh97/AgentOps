@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-04, after M3 and its independent verification.
+Last updated 2026-12-04, after M4 and its independent review.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -9,19 +9,24 @@ reason. *Planned*: not started.
 
 ## What the checks say today
 
-| Command | Result on 2026-12-03 |
+| Command | Result on 2026-12-04 |
 |---|---|
-| `make test` | 563 passed, re-run on 2026-12-04 after the second read below (unit, database, API, builder, validation adapter, repository import, profiler, and for M3: redaction, metrics, trajectory, classifier, Guardian, evidence, evidence API, security) |
-| `make e2e` | 9 passed in 413 s, on real containers (the six from M1 and M2, and three new for M3); run again on 2026-12-04 by the session that verified M3: 9 passed in 426 s |
-| `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` | the M3 acceptance tests without containers: part of `make test` above |
-| `uv run pytest -m docker tests/test_e2e_evidence.py` | the M3 acceptance tests on real containers: part of `make e2e` above |
-| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (60 files) |
-| `cd web && npm run lint && npm run build` | clean; 96 kB JavaScript and 5 kB CSS gzipped |
-| `uv run aes dataset verify --all` | `demo` v2 verified (11 tasks: 7 development, 4 held-out) |
-| One experiment started from the page on `demo` v2: five agents, 55 trials | complete; solved 11 of 11 for `oracle` and `fixture-alt-fix`, 0 of 11 for the other three; merge-ready and trustworthy unavailable for all 55; 33 trajectories stored; 33 attempts labelled; 55 policy results, none unavailable, one violation |
-| `make spikes` | not run again for M3. At M2: 25 passed, 0 failed, 1 known gap |
-| `uv run aes tasks build demo --all --check-reproducible` | not run again for M3 (the builder did not change; `make test` still checks the committed tasks against a fresh build). At M2: 11 tasks identical |
-| `uv run aes tasks validate demo --all` | not run again for M3 (tasks and checkers did not change). At M2: 87 of 87 controls as expected |
+| `make test` | 646 passed (the 563 of M3 and 83 new for M4: statistics, comparison, the compare endpoints and command) |
+| `make e2e` | 9 passed in 454 s, on real containers (no new container test in M4: comparing reads stored attempts) |
+| `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py` | the M4 acceptance tests, 83 passed: part of `make test` above |
+| `uv run aes compare m3-evidence/oracle m3-evidence/fixture-wrong-fix --json` | on `demo` v2, 11 tasks: 11 of 11 against 0 of 11; Wilson 0.741 to 1.0 and 0.0 to 0.259; exact McNemar p = 0.000977 on 11 discordant pairs; the difference is 1.0 with no interval and no minimum detectable effect, each with its reason; cost unavailable |
+| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (68 files) |
+| `cd web && npm run lint && npm run build` | clean; 100 kB JavaScript and 6 kB CSS gzipped |
+| `uv run aes dataset verify --all` | not run again for M4 (datasets did not change). At M3: `demo` v2 verified |
+| One experiment started from the page on `demo` v2: three agents, two attempts per task, 66 trials (`m4-repeat`) | complete; 22 of 22 for `oracle` and `fixture-alt-fix`, 0 of 22 for `fixture-wrong-fix` |
+| The Compare page, driven in a browser against the real API | a report on three runs of `m3-evidence` and of `m4-repeat`; a refusal (`different attempt budget`) between the two; merge-ready, where every number is missing with its reason. The two export buttons were not clicked: they save a file. The endpoint behind the Markdown one was fetched with `curl` (200, `text/markdown`) |
+| `make spikes` | not run again since M2: 25 passed, 0 failed, 1 known gap |
+| `uv run aes tasks build demo --all --check-reproducible` | not run again since M2 (`make test` still checks the committed tasks against a fresh build): 11 tasks identical |
+| `uv run aes tasks validate demo --all` | not run again since M2: 87 of 87 controls as expected |
+
+**None of the numbers above is evidence about an agent.** The fixture and reference agents are
+deterministic: on a task they always pass or always fail. The statistics were checked on
+synthetic outcomes in the tests, never on these runs.
 
 ## Areas
 
@@ -77,7 +82,16 @@ reason. *Planned*: not started.
 | Overview, Attempt and trace, Failures and Guardian views; live phases on the experiment view | Implemented, checked by hand | driven in a browser against the real API on 2026-12-03; no automated browser test yet |
 | Re-applying a changed policy to earlier attempts | Not built | a policy change applies to attempts that end after it |
 | Trajectories of real agents | Unverified | only the fixture agent's ATIF 1.8 trajectories were ingested from real trials; the other versions are tested on constructed files |
-| Statistics and comparison | Planned | M4 |
+| Statistics over `scipy` and `statsmodels`: Wilson, McNemar (exact under 25 discordant pairs), Cochran-Mantel-Haenszel by task, bootstrap over tasks with a recorded seed, Holm and Bonferroni, pass@k and pass^k, minimum detectable effect, Pareto front | Tested | `tests/test_stats.py`: each against the library and a second derivation on synthetic outcomes, and four tests of how often a method is right |
+| A statistic whose assumptions do not hold answers "not enough data" with the reason | Tested | `tests/test_stats.py` (no discordant pairs, an empty stratum, one task, no spread, a failed Mantel-Fleiss criterion) |
+| An unavailable attempt is left out of a comparison and counted, never a failure | Tested | `tests/test_comparison.py`, `tests/test_api_compare.py` |
+| A cost that was not recorded is unavailable, never 0, and gives a run no place on the cost front | Tested | `tests/test_comparison.py` |
+| Comparability guard: same dataset version, same attempt budget, never a reference or simulated agent against a real one; the refusal's code is the rule | Tested | `tests/test_comparison.py`, `tests/test_api_compare.py` (API and command line) |
+| Compare endpoints (`/runs`, `/compare`, `/compare/markdown`) and `aes compare`: one report, the same either way | Tested | `tests/test_api_compare.py` |
+| Report export, JSON and Markdown: dataset version and integrity hash, run ids, configuration hashes, methods, corrections, seed; a stored name cannot add Markdown | Tested | `tests/test_comparison.py` |
+| Compare view: intervals drawn and printed, refusals and missing numbers shown as such | Implemented, checked by hand | driven in a browser against the real API on 2026-12-04; no automated browser test yet |
+| Statistics on a real agent's outcomes | Unverified | every number so far comes from synthetic outcomes or deterministic agents |
+| A test at the level of tasks for repeated attempts | Not built | CMH takes the tasks as given (ADR 0011); to be decided before the M5 gate reads its p-value |
 | Optimization loop and budgets | Planned | M5 |
 | Judges, agent registry, remaining pages, browser tests | Planned | M6 |
 | MergeReady-Bench import | Planned, stretch | depends on network isolation for public tasks |
@@ -90,7 +104,8 @@ reason. *Planned*: not started.
 | M1 walking skeleton | Done 2026-12-03 | `make test` and `make e2e`, results above |
 | M2 datasets and the task builder | Done 2026-12-03 | the build, validate and verify commands and `make e2e`, results above |
 | M3 evidence, traces, failure analysis, Architecture Guardian | Done 2026-12-03 | `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` and `uv run pytest -m docker tests/test_e2e_evidence.py`, results above |
-| M4 statistics and comparison | Next | `uv run pytest tests/stats && uv run aes compare A B --json` |
+| M4 statistics and comparison | Done 2026-12-04 | `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py && uv run aes compare A B --json`, results above |
+| M5 optimization loop and budgets | Next | `uv run pytest tests/e2e/test_optimization_loop.py` |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -108,6 +123,16 @@ lifecycle events are one, because the worker has to hand them to the API (ADR 00
 trajectory size limit is 10 MiB, not unlimited. Policies are recorded from the command line
 (`aes policy add`), not from the page.
 
+**Where M4 departed from the plan.** The acceptance tests sit beside the others as
+`tests/test_stats.py`, `tests/test_comparison.py` and `tests/test_api_compare.py`, not under
+`tests/stats/`, as M2 and M3 did. A report takes two to six runs and compares every pair, so
+that Holm and Bonferroni have a family to correct. Nothing is stored, so there is no migration
+0004. No continuity correction is applied, because the library's is wrong for an even split
+(ADR 0011).
+
+**How M4 was built.** Everything was written directly, tests first: no Codex, and no subagent
+wrote code. Two read-only reviewers read the backend afterwards.
+
 **How M3 was built.** The migration, redaction, trajectory reader, metric definitions,
 classifier rules, policy engine, evidence ingest, worker wiring and the API were written
 directly, tests first. The four web views and the live-phase hook were written by Codex
@@ -122,6 +147,41 @@ repository import and the benchmark were written directly. The profile detectors
 and the four web views were written by Codex from written briefs, then reviewed,
 re-run and checked in a browser here. Both Codex runs kept to the files they were
 given; one label in the web views was corrected by hand.
+
+## Independent review of M4
+
+Two separate read-only reviewers read the backend, one for the statistics and one for
+correctness, robustness and security. No critical finding. I reproduced each high and medium
+finding before fixing it, and each fix has a test that failed first.
+
+Two high findings, both about what a number was said to mean and not about a formula:
+
+- **The test for repeated attempts was described as more than it is.** CMH asks whether two
+  agents have the same chance on every one of these tasks. For agents that differ task by task
+  with no difference on average it found p < 0.05 in 25% of 300 synthetic samples (3.3% under its
+  own null). The method text, a note on every result and the page now say that it takes the
+  tasks as given. Two tests pin both rates.
+- **The bootstrap interval is too narrow on few tasks.** At 11 tasks it covered a known
+  difference in 87.2% of 297 synthetic samples, not 95%, and it can exclude zero where the exact
+  test gives p = 0.125. My coverage test had used 80 tasks. No bootstrap variant measured better
+  (ADR 0011), so under 30 tasks the interval now carries a note, and a test pins the shortfall.
+
+Four medium findings: the family that Holm and Bonferroni corrected shrank when a pair could not
+be tested, so the correction depended on the data (it is now every pair of the report); the
+minimum detectable effect was described as the power of "a paired test" when it is a t-test
+approximation and not the test reported (now named so); `experiment/agent` on the command line
+could not name an experiment or agent with a slash in its name, and one reference can fit two
+runs (every split is tried, and two matches are refused as `ambiguous_run`); the command line
+accepted seeds the API refuses, and a negative one ended in a traceback (the service checks it).
+
+One finding was wrong and cost a failing test to find out: experiment and agent names are
+unique in the database. The constraint is in migration 0001, not in `models.py`.
+
+Low findings fixed on the way: a name can no longer add Markdown to an exported report, and the
+export names each run by its id; a missing integrity hash is written as "not recorded"; the
+count beside an unavailable cost is in tasks, like every other; an unknown outcome is refused by
+the service. Left as they are, and listed under Unresolved: the HTTP status of a request with
+one run or seven, and the two ways a rate is weighted.
 
 ## Independent review of M3
 
@@ -198,6 +258,19 @@ while leaving its Harbor process running.
 - Two images from the hand-run controls of M0 are still on the daemon
   (`relai-controls-ledgerly--tax-rounding-half-up:5bf81754122d` and
   `:9677f5c4b493`). They are this project's; nothing has removed them.
+- CMH, the test for repeated attempts, takes the tasks as given. A test at the level of tasks
+  (a sign-flip permutation test on per-task differences) would hold its level where CMH does not.
+  To be decided before the M5 gate reads a p-value from repeated attempts. See ADR 0011.
+- A bootstrap interval on fewer than 30 tasks is too narrow, and says so. Nothing repairs it.
+- A request to `/compare` with one run or more than six answers 422 `invalid_request`, not the
+  guard's own `too_few_runs` or `too_many_runs`, which only the command line shows.
+- A run's rate counts attempts, while pass@1 and the difference weight tasks equally. They
+  differ when tasks have different numbers of decided attempts, and the fronts use the first.
+- A comparison is not stored. Asking for many reports and quoting one is outside any correction.
+- M4 is committed on branch `m4-statistics` (2026-12-04) and is not merged into `main`.
+- Another project's container on this machine listens on `*:5173`. The web app still starts,
+  bound to `127.0.0.1:5173`, and has to be opened under that address, not `localhost`.
+- The development database now also holds experiment `m4-repeat` (66 attempts).
 - The development database still holds `demo` v1, frozen before the freeze gate
   existed, with the hand-built task. `demo` v2 is the benchmark.
 - No automated browser test covers the web app yet (planned for M6).

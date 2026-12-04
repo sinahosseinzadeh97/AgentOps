@@ -35,14 +35,13 @@ from agenteval.api_shared import (
     Offset,
     SessionDep,
     agent_out,
-    attempt_metric,
-    attempt_scores,
     metric_out,
     metric_rates,
 )
 from agenteval.config import get_settings
 from agenteval.db import session_scope
 from agenteval.evidence import DIFF, FACTS, OUTPUT, TRAJECTORY, EvidenceError, read_artifact
+from agenteval.metrics import attempt_metric, attempt_scores
 from agenteval.models import Artifact, Attempt, AttemptEvent, Experiment, PolicyEvaluation, Run
 from agenteval.trajectory import parse, view
 

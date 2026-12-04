@@ -11,6 +11,10 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from agenteval.models import Attempt
 
 NO_REGRESSIONS = "no-regressions"
 FULL_MARKS = 1.0
@@ -96,3 +100,17 @@ def rate(metric: str, values: Iterable[MetricValue]) -> MetricRate:
         rate=met / len(decided) if decided else None,
         reasons=dict(reasons),
     )
+
+
+def attempt_scores(attempt: Attempt) -> dict[str, float | None]:
+    """One entry per declared evaluator, then whatever else was scored. None means not recorded."""
+    scores: dict[str, float | None] = {evaluator["id"]: None for evaluator in attempt.task_version.evaluators}
+    scores.update({result.evaluator_id: result.score for result in attempt.results})
+    return scores
+
+
+def attempt_metric(attempt: Attempt, metric: str) -> MetricValue:
+    """One outcome of a stored attempt, decided from its recorded scores and its state."""
+    task = attempt.task_version
+    checks = [evaluator["id"] for evaluator in task.evaluators]
+    return evaluate(metric, attempt_scores(attempt), task.primary_evaluator, checks, attempt.state)

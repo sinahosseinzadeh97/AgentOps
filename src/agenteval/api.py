@@ -4,7 +4,8 @@ imported repository. The one script it starts is a benchmark's own `build.sh`, w
 It answers only under this machine's own names, and refuses a write that a browser says came from
 another site: a page open in the same browser must not be able to drive it.
 
-Experiments and agents are here; repositories, tasks, datasets and the builder are in api_library.
+Experiments and agents are here; repositories, tasks, datasets and the builder are in api_library;
+comparing runs is in api_compare.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agenteval import __version__
+from agenteval.api_compare import router as compare_router
 from agenteval.api_evidence import router as evidence_router
 from agenteval.api_insights import router as insights_router
 from agenteval.api_library import router as library_router
@@ -41,8 +43,6 @@ from agenteval.api_shared import (
     Page,
     SessionDep,
     agent_out,
-    attempt_metric,
-    attempt_scores,
     metric_out,
     metric_rates,
     page,
@@ -56,7 +56,7 @@ from agenteval.experiments import (
     create_experiment,
     start_experiment,
 )
-from agenteval.metrics import DEFINITIONS, SOLVED
+from agenteval.metrics import DEFINITIONS, SOLVED, attempt_metric, attempt_scores
 from agenteval.models import AgentConfig, Attempt, Experiment, Run
 from agenteval.repos import RepoError
 from agenteval.states import InvalidTransition
@@ -331,6 +331,7 @@ def create_app() -> FastAPI:
     application.include_router(library_router)
     application.include_router(evidence_router)
     application.include_router(insights_router)
+    application.include_router(compare_router)
     return application
 
 

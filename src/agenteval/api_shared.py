@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from agenteval import metrics
 from agenteval.db import session_scope
+from agenteval.metrics import attempt_metric
 from agenteval.models import AgentConfig, Attempt, Experiment, Run
 
 
@@ -102,19 +103,6 @@ def agent_out(agent: AgentConfig) -> AgentOut:
         model=agent.model,
         verification=agent.verification,
     )
-
-
-def attempt_scores(attempt: Attempt) -> dict[str, float | None]:
-    """One entry per declared evaluator, then whatever else was scored. None means not recorded."""
-    scores: dict[str, float | None] = {evaluator["id"]: None for evaluator in attempt.task_version.evaluators}
-    scores.update({result.evaluator_id: result.score for result in attempt.results})
-    return scores
-
-
-def attempt_metric(attempt: Attempt, metric: str) -> metrics.MetricValue:
-    task = attempt.task_version
-    checks = [evaluator["id"] for evaluator in task.evaluators]
-    return metrics.evaluate(metric, attempt_scores(attempt), task.primary_evaluator, checks, attempt.state)
 
 
 def metric_out(value: metrics.MetricValue) -> MetricOut:

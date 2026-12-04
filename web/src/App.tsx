@@ -3,6 +3,7 @@ import { errorMessage, readiness } from './shared/api'
 import { useView } from './shared/navigation'
 import type { View } from './shared/navigation'
 import { ExperimentsPage } from './features/experiments/ExperimentsPage'
+import { ComparePage } from './features/compare/ComparePage'
 import { RepositoriesPage } from './features/repositories/RepositoriesPage'
 import { DatasetsPage } from './features/datasets/DatasetsPage'
 import { BuilderPage } from './features/builder/BuilderPage'
@@ -48,7 +49,7 @@ export function App() {
           </span>
         </p>
         <nav aria-label="Views" className="flex flex-wrap gap-4">
-          {(['overview', 'experiments', 'failures', 'guardian', 'repositories', 'datasets', 'builder'] satisfies View[]).map((name) => (
+          {(['overview', 'experiments', 'compare', 'failures', 'guardian', 'repositories', 'datasets', 'builder'] satisfies View[]).map((name) => (
             <button
               type="button"
               key={name}
@@ -65,6 +66,7 @@ export function App() {
       <div className="min-h-0 flex-1">
         {view === 'overview' && <OverviewPage />}
         {view === 'experiments' && <ExperimentsPage />}
+        {view === 'compare' && <ComparePage />}
         {view === 'attempt' && <AttemptPage />}
         {view === 'failures' && <FailuresPage />}
         {view === 'guardian' && <GuardianPage />}
