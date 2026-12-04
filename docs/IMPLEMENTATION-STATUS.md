@@ -188,8 +188,8 @@ while leaving its Harbor process running.
 - The experiment detail response is not paginated.
 - M0 and M1 are committed on `main` (five commits, 2026-12-03). There is no
   remote, and nothing has been pushed. M2 was committed on `m2-task-builder`
-  and merged into `main` by fast-forward (2026-12-03). M3 is committed on branch
-  `m3-evidence` (2026-12-04) and is not merged into `main`.
+  and merged into `main` by fast-forward (2026-12-03). M3 was committed on branch
+  `m3-evidence` and merged into `main` by fast-forward (2026-12-04).
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
