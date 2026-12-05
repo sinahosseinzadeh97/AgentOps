@@ -397,7 +397,8 @@ while leaving its Harbor process running.
   remote, and nothing has been pushed. M2 was committed on `m2-task-builder`
   and merged into `main` by fast-forward (2026-12-03). M3 was committed on branch
   `m3-evidence` and merged into `main` by fast-forward (2026-12-04). M4 (`m4-statistics`) and M5
-  (`m5-optimization`) were merged into `main` by fast-forward, together (2026-12-05).
+  (`m5-optimization`) were merged into `main` by fast-forward, together (2026-12-05). M6 was committed on
+  `m6-judges` (`3744d2e`) and merged into `main` by fast-forward the same day (2026-12-05).
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
