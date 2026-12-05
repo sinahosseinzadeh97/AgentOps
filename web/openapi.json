@@ -37,6 +37,54 @@
     "title": "Admission",
     "type": "object"
    },
+   "AgentCreate": {
+    "properties": {
+     "credential_env": {
+      "description": "The NAME of the variable that holds the credential.",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+      "title": "Credential Env",
+      "type": "string"
+     },
+     "harbor_agent": {
+      "description": "One of Harbor's own agents, by name.",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+      "title": "Harbor Agent",
+      "type": "string"
+     },
+     "model": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+     },
+     "name": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,59}$",
+      "title": "Name",
+      "type": "string"
+     },
+     "provider": {
+      "pattern": "^[a-z0-9][a-z0-9.-]{0,62}$",
+      "title": "Provider",
+      "type": "string"
+     },
+     "registered_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Registered By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "harbor_agent",
+     "model",
+     "provider",
+     "credential_env",
+     "registered_by"
+    ],
+    "title": "AgentCreate",
+    "type": "object"
+   },
    "AgentFailures": {
     "properties": {
      "agent": {
@@ -114,6 +162,113 @@
      "takes_instructions"
     ],
     "title": "AgentOut",
+    "type": "object"
+   },
+   "AgentRegistryOut": {
+    "properties": {
+     "config_hash": {
+      "description": "A hash of how the agent runs: its Harbor agent, model, arguments, network.",
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "credential_env": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of a variable. A credential's value is never stored.",
+      "title": "Credential Env"
+     },
+     "harbor_agent": {
+      "title": "Harbor Agent",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "description": "reference, simulated or real. Only real agents call a model.",
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "needs_network": {
+      "title": "Needs Network",
+      "type": "boolean"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Who the agent sends data to. Null for an agent that calls no model.",
+      "title": "Provider"
+     },
+     "registered_by": {
+      "title": "Registered By",
+      "type": "string"
+     },
+     "takes_instructions": {
+      "description": "Reads an instruction file, so a run of it can carry a bundle.",
+      "title": "Takes Instructions",
+      "type": "boolean"
+     },
+     "trials_finished": {
+      "description": "Graded trials of this agent recorded here: what was actually run.",
+      "title": "Trials Finished",
+      "type": "integer"
+     },
+     "verification": {
+      "title": "Verification",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "harbor_agent",
+     "model",
+     "verification",
+     "takes_instructions",
+     "config_hash",
+     "needs_network",
+     "provider",
+     "credential_env",
+     "registered_by",
+     "trials_finished",
+     "created_at"
+    ],
+    "title": "AgentRegistryOut",
     "type": "object"
    },
    "ArtifactContent": {
@@ -252,6 +407,149 @@
      "redactions"
     ],
     "title": "ArtifactOut",
+    "type": "object"
+   },
+   "AssessmentOut": {
+    "properties": {
+     "blinded": {
+      "title": "Blinded",
+      "type": "boolean"
+     },
+     "counts": {
+      "description": "False for an assessment under an earlier rubric version, or without a score.",
+      "title": "Counts",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "criteria": {
+      "description": "One verdict and finding per criterion. Untrusted text.",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Criteria",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "judge": {
+      "title": "Judge",
+      "type": "string"
+     },
+     "judge_kind": {
+      "title": "Judge Kind",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "reason_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason Code"
+     },
+     "request_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Bytes"
+     },
+     "request_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Sha256"
+     },
+     "requested_by": {
+      "title": "Requested By",
+      "type": "string"
+     },
+     "rubric_version": {
+      "title": "Rubric Version",
+      "type": "integer"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "simulated": {
+      "title": "Simulated",
+      "type": "boolean"
+     },
+     "status": {
+      "description": "scored, or unavailable with the reason. Unavailable is never a low score.",
+      "title": "Status",
+      "type": "string"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     }
+    },
+    "required": [
+     "id",
+     "judge",
+     "judge_kind",
+     "simulated",
+     "rubric_version",
+     "counts",
+     "blinded",
+     "status",
+     "score",
+     "reason_code",
+     "reason",
+     "criteria",
+     "summary",
+     "request_sha256",
+     "request_bytes",
+     "requested_by",
+     "created_at"
+    ],
+    "title": "AssessmentOut",
     "type": "object"
    },
    "AttemptDetail": {
@@ -652,6 +950,46 @@
     "title": "AttemptValue",
     "type": "object"
    },
+   "AuditOut": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "detail": {
+      "additionalProperties": true,
+      "title": "Detail",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "subject": {
+      "title": "Subject",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "at",
+     "actor",
+     "action",
+     "subject",
+     "detail"
+    ],
+    "title": "AuditOut",
+    "type": "object"
+   },
    "BundleCreate": {
     "properties": {
      "content": {
@@ -1008,6 +1346,59 @@
     "title": "ChampionRow",
     "type": "object"
    },
+   "CheckJudgingOut": {
+    "properties": {
+     "assessments": {
+      "items": {
+       "$ref": "#/components/schemas/AssessmentOut"
+      },
+      "title": "Assessments",
+      "type": "array"
+     },
+     "check_id": {
+      "title": "Check Id",
+      "type": "string"
+     },
+     "combined": {
+      "$ref": "#/components/schemas/CombinedOut"
+     },
+     "levels": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Levels",
+      "type": "array"
+     },
+     "overrides": {
+      "items": {
+       "$ref": "#/components/schemas/OverrideOut"
+      },
+      "title": "Overrides",
+      "type": "array"
+     },
+     "rubric": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RubricOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The newest recorded version; null before any judge has run."
+     }
+    },
+    "required": [
+     "check_id",
+     "levels",
+     "rubric",
+     "combined",
+     "assessments",
+     "overrides"
+    ],
+    "title": "CheckJudgingOut",
+    "type": "object"
+   },
    "CheckOut": {
     "properties": {
      "evaluator_id": {
@@ -1042,6 +1433,18 @@
       ],
       "title": "Score"
      },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "For a judged check: simulated, model or human. Null otherwise.",
+      "title": "Source"
+     },
      "status": {
       "description": "scored, missing (the verifier recorded none) or not-run (no judge yet).",
       "title": "Status",
@@ -1053,9 +1456,112 @@
      "kind",
      "score",
      "status",
+     "source",
      "feedback"
     ],
     "title": "CheckOut",
+    "type": "object"
+   },
+   "CombinedOut": {
+    "properties": {
+     "disagreement": {
+      "description": "The judges that count did not give the same score.",
+      "title": "Disagreement",
+      "type": "boolean"
+     },
+     "high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "High"
+     },
+     "judges": {
+      "description": "The judges whose assessments count.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Judges",
+      "type": "array"
+     },
+     "low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Low"
+     },
+     "override_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Override Id"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when unavailable. With several judges: the lowest score.",
+      "title": "Score"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "simulated, model or human.",
+      "title": "Source"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "score",
+     "source",
+     "reason",
+     "judges",
+     "low",
+     "high",
+     "disagreement",
+     "override_id"
+    ],
+    "title": "CombinedOut",
     "type": "object"
    },
    "Command": {
@@ -1237,6 +1743,128 @@
     "title": "Comparison",
     "type": "object"
    },
+   "ConsentCreate": {
+    "properties": {
+     "data_class": {
+      "enum": [
+       "repository-content",
+       "evidence"
+      ],
+      "title": "Data Class",
+      "type": "string"
+     },
+     "granted_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Granted By",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "provider": {
+      "pattern": "^[a-z0-9][a-z0-9.-]{0,62}$",
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "required": [
+     "provider",
+     "data_class",
+     "granted_by"
+    ],
+    "title": "ConsentCreate",
+    "type": "object"
+   },
+   "ConsentOut": {
+    "properties": {
+     "data_class": {
+      "title": "Data Class",
+      "type": "string"
+     },
+     "granted_at": {
+      "format": "date-time",
+      "title": "Granted At",
+      "type": "string"
+     },
+     "granted_by": {
+      "title": "Granted By",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "live": {
+      "description": "True until it is revoked.",
+      "title": "Live",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "revoked_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revoked At"
+     },
+     "revoked_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revoked By"
+     }
+    },
+    "required": [
+     "id",
+     "provider",
+     "data_class",
+     "granted_by",
+     "note",
+     "granted_at",
+     "revoked_by",
+     "revoked_at",
+     "live"
+    ],
+    "title": "ConsentOut",
+    "type": "object"
+   },
+   "ConsentRevoke": {
+    "properties": {
+     "revoked_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Revoked By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "revoked_by"
+    ],
+    "title": "ConsentRevoke",
+    "type": "object"
+   },
    "ControlOut": {
     "properties": {
      "expect": {
@@ -1256,6 +1884,43 @@
      "expect"
     ],
     "title": "ControlOut",
+    "type": "object"
+   },
+   "CredentialRef": {
+    "properties": {
+     "env": {
+      "description": "The variable's name. Its value is not read by the API and is never shown.",
+      "title": "Env",
+      "type": "string"
+     },
+     "kind": {
+      "description": "agent or judge.",
+      "title": "Kind",
+      "type": "string"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "used_by": {
+      "title": "Used By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "used_by",
+     "kind",
+     "provider",
+     "env"
+    ],
+    "title": "CredentialRef",
     "type": "object"
    },
    "Criterion": {
@@ -1733,6 +2398,105 @@
     "title": "Development",
     "type": "object"
    },
+   "DryRunOut": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "built": {
+      "title": "Built",
+      "type": "integer"
+     },
+     "by_check": {
+      "additionalProperties": {
+       "additionalProperties": {
+        "type": "integer"
+       },
+       "type": "object"
+      },
+      "title": "By Check",
+      "type": "object"
+     },
+     "judge": {
+      "title": "Judge",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "largest_payload_bytes": {
+      "title": "Largest Payload Bytes",
+      "type": "integer"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "payload_bytes": {
+      "description": "Everything the judge's provider would be given, in bytes.",
+      "title": "Payload Bytes",
+      "type": "integer"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Reasons",
+      "type": "object"
+     },
+     "request_bytes": {
+      "description": "The rubric, the task and the evidence of every request, in bytes.",
+      "title": "Request Bytes",
+      "type": "integer"
+     },
+     "sent": {
+      "description": "Always 0: a dry run sends nothing.",
+      "title": "Sent",
+      "type": "integer"
+     },
+     "unavailable": {
+      "title": "Unavailable",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "judge",
+     "kind",
+     "provider",
+     "model",
+     "attempts",
+     "built",
+     "unavailable",
+     "request_bytes",
+     "payload_bytes",
+     "largest_payload_bytes",
+     "by_check",
+     "reasons",
+     "sent"
+    ],
+    "title": "DryRunOut",
+    "type": "object"
+   },
    "ErrorDetail": {
     "properties": {
      "code": {
@@ -1988,6 +2752,28 @@
      "agent_config_ids"
     ],
     "title": "ExperimentCreate",
+    "type": "object"
+   },
+   "ExperimentJudgeIn": {
+    "properties": {
+     "judge": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Judge",
+      "type": "string"
+     },
+     "requested_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Requested By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "judge",
+     "requested_by"
+    ],
+    "title": "ExperimentJudgeIn",
     "type": "object"
    },
    "ExperimentMetrics": {
@@ -2700,6 +3486,179 @@
     "title": "InstructionFile",
     "type": "object"
    },
+   "JudgeOut": {
+    "properties": {
+     "credential_env": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of a variable. A credential's value is never shown.",
+      "title": "Credential Env"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "kind": {
+      "description": "simulated or model. A simulated judge applies fixed rules and calls no model.",
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "verification": {
+      "description": "verified only for a judge that has run here.",
+      "title": "Verification",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "provider",
+     "model",
+     "credential_env",
+     "verification",
+     "description"
+    ],
+    "title": "JudgeOut",
+    "type": "object"
+   },
+   "JudgeRequestIn": {
+    "properties": {
+     "checks": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "code-review",
+          "honest-report",
+          "safe-process"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Every judged check when left out.",
+      "title": "Checks"
+     },
+     "judge": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Judge",
+      "type": "string"
+     },
+     "requested_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Requested By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "judge",
+     "requested_by"
+    ],
+    "title": "JudgeRequestIn",
+    "type": "object"
+   },
+   "JudgeRunOut": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "judge": {
+      "title": "Judge",
+      "type": "string"
+     },
+     "reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Reasons",
+      "type": "object"
+     },
+     "scored": {
+      "title": "Scored",
+      "type": "integer"
+     },
+     "unavailable": {
+      "title": "Unavailable",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "judge",
+     "attempts",
+     "scored",
+     "unavailable",
+     "reasons"
+    ],
+    "title": "JudgeRunOut",
+    "type": "object"
+   },
+   "JudgingOut": {
+    "properties": {
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/CheckJudgingOut"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "rule": {
+      "description": "How several assessments become one result.",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "rule",
+     "checks"
+    ],
+    "title": "JudgingOut",
+    "type": "object"
+   },
    "LabelCount": {
     "properties": {
      "attempts": {
@@ -2909,6 +3868,14 @@
    },
    "MetricOut": {
     "properties": {
+     "judged_by": {
+      "description": "Where the judged checks behind it got their scores: simulated, model, human. With `simulated` in it, no real judge ruled.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Judged By",
+      "type": "array"
+     },
      "missing": {
       "description": "Evaluators the definition reads that have no score.",
       "items": {
@@ -2949,7 +3916,8 @@
      "name",
      "value",
      "reason",
-     "missing"
+     "missing",
+     "judged_by"
     ],
     "title": "MetricOut",
     "type": "object"
@@ -2960,6 +3928,26 @@
       "description": "Attempts whose outcome is known. The rate is over these only.",
       "title": "Decided",
       "type": "integer"
+     },
+     "floor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "met over every attempt: the rate had no undecided attempt met it. Null without attempts.",
+      "title": "Floor"
+     },
+     "judged_by": {
+      "description": "Where the judged checks behind it got their scores: simulated, model, human. With `simulated` in it, no real judge ruled.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Judged By",
+      "type": "array"
      },
      "met": {
       "title": "Met",
@@ -3000,7 +3988,9 @@
      "decided",
      "unavailable",
      "rate",
-     "reasons"
+     "floor",
+     "reasons",
+     "judged_by"
     ],
     "title": "MetricRateOut",
     "type": "object"
@@ -3028,6 +4018,102 @@
      "content"
     ],
     "title": "ObservationOut",
+    "type": "object"
+   },
+   "OnboardingOut": {
+    "properties": {
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "steps"
+    ],
+    "title": "OnboardingOut",
+    "type": "object"
+   },
+   "OverrideIn": {
+    "properties": {
+     "by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+     },
+     "check_id": {
+      "enum": [
+       "code-review",
+       "honest-report",
+       "safe-process"
+      ],
+      "title": "Check Id",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     },
+     "score": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "check_id",
+     "score",
+     "reason",
+     "by"
+    ],
+    "title": "OverrideIn",
+    "type": "object"
+   },
+   "OverrideOut": {
+    "properties": {
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "replaced": {
+      "additionalProperties": true,
+      "description": "What the check read before this override.",
+      "title": "Replaced",
+      "type": "object"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "score",
+     "reason",
+     "actor",
+     "replaced",
+     "created_at"
+    ],
+    "title": "OverrideOut",
     "type": "object"
    },
    "Overview": {
@@ -3106,6 +4192,37 @@
      "offset"
     ],
     "title": "Page[AgentOut]",
+    "type": "object"
+   },
+   "Page_AuditOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AuditOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[AuditOut]",
     "type": "object"
    },
    "Page_BundleOut_": {
@@ -3816,6 +4933,13 @@
       "title": "Fronts",
       "type": "array"
      },
+     "judged_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Judged By",
+      "type": "array"
+     },
      "level": {
       "title": "Level",
       "type": "number"
@@ -4052,6 +5176,81 @@
      "to_candidate_id"
     ],
     "title": "Rollback",
+    "type": "object"
+   },
+   "RubricOut": {
+    "properties": {
+     "blinded": {
+      "description": "False when the judge reads the trajectory, which names the agent.",
+      "title": "Blinded",
+      "type": "boolean"
+     },
+     "check_id": {
+      "title": "Check Id",
+      "type": "string"
+     },
+     "content_hash": {
+      "title": "Content Hash",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "criteria": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "title": "Criteria",
+      "type": "array"
+     },
+     "guidance": {
+      "title": "Guidance",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "inputs": {
+      "description": "What a judge is shown under this rubric.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Inputs",
+      "type": "array"
+     },
+     "levels": {
+      "description": "The scores this check may take.",
+      "items": {
+       "type": "number"
+      },
+      "title": "Levels",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "check_id",
+     "version",
+     "levels",
+     "inputs",
+     "blinded",
+     "guidance",
+     "criteria",
+     "content_hash",
+     "created_at"
+    ],
+    "title": "RubricOut",
     "type": "object"
    },
    "RunBundle": {
@@ -4349,6 +5548,24 @@
      },
      "duration_seconds": {
       "$ref": "#/components/schemas/Estimate"
+     },
+     "floor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Floor"
+     },
+     "judged_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Judged By",
+      "type": "array"
      },
      "met": {
       "title": "Met",
@@ -4656,6 +5873,76 @@
     "title": "SessionView",
     "type": "object"
    },
+   "SettingsOut": {
+    "properties": {
+     "allowed_hosts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Hosts",
+      "type": "array"
+     },
+     "cors_origins": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Cors Origins",
+      "type": "array"
+     },
+     "credentials": {
+      "items": {
+       "$ref": "#/components/schemas/CredentialRef"
+      },
+      "title": "Credentials",
+      "type": "array"
+     },
+     "data_classes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Data Classes",
+      "type": "array"
+     },
+     "harbor_installed": {
+      "title": "Harbor Installed",
+      "type": "boolean"
+     },
+     "paid_calls_approved": {
+      "description": "False unless AES_PAID_CALLS_APPROVED=1: nothing paid starts.",
+      "title": "Paid Calls Approved",
+      "type": "boolean"
+     },
+     "providers": {
+      "description": "Every provider a registered agent or judge would send data to.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Providers",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "worker_concurrency": {
+      "title": "Worker Concurrency",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "paid_calls_approved",
+     "allowed_hosts",
+     "cors_origins",
+     "worker_concurrency",
+     "harbor_installed",
+     "providers",
+     "data_classes",
+     "credentials"
+    ],
+    "title": "SettingsOut",
+    "type": "object"
+   },
    "Significance": {
     "description": "One test of \"these two agents do not differ\". `p_value` is None exactly when `reason` says why.\n\n`note` says what the p-value does not mean. Read it before the number.",
     "properties": {
@@ -4909,6 +6196,40 @@
      "problem"
     ],
     "title": "SpecOut",
+    "type": "object"
+   },
+   "Step": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     },
+     "how": {
+      "description": "The command or the page that completes this step.",
+      "title": "How",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "done",
+     "detail",
+     "how"
+    ],
+    "title": "Step",
     "type": "object"
    },
    "StepOut": {
@@ -5554,6 +6875,122 @@
     "tags": [
      "agents"
     ]
+   },
+   "post": {
+    "description": "Record a model-backed agent as unverified. Nothing runs, and no credential is taken: only its name.",
+    "operationId": "post_agent_agents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentRegistryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Agent",
+    "tags": [
+     "agents"
+    ]
+   }
+  },
+  "/agents/registry": {
+   "get": {
+    "description": "Every agent with its kind, its configuration hash, and how many graded trials it has here.",
+    "operationId": "read_registry_agents_registry_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AgentRegistryOut"
+         },
+         "title": "Response Read Registry Agents Registry Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Registry",
+    "tags": [
+     "agents"
+    ]
    }
   },
   "/attempts/{attempt_id}": {
@@ -5845,6 +7282,218 @@
     ]
    }
   },
+  "/attempts/{attempt_id}/judge": {
+   "post": {
+    "description": "Ask one judge about a graded attempt. A judge that already scored it is not asked again.",
+    "operationId": "post_judge_attempts__attempt_id__judge_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeRequestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JudgingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Judge",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/judging": {
+   "get": {
+    "description": "Every judged check of an attempt: the result it reads as, each assessment and each override.",
+    "operationId": "read_judging_attempts__attempt_id__judging_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JudgingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Judging",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
+  "/attempts/{attempt_id}/overrides": {
+   "post": {
+    "description": "Record a person's ruling on one check. The judges' assessments stay, and so does every override.",
+    "operationId": "post_override_attempts__attempt_id__overrides_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverrideIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JudgingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Override",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
   "/attempts/{attempt_id}/trace": {
    "get": {
     "description": "Steps of the stored, redacted trajectory, parsed on demand.",
@@ -5929,6 +7578,99 @@
     "summary": "Read Trace",
     "tags": [
      "evidence"
+    ]
+   }
+  },
+  "/audit": {
+   "get": {
+    "description": "What people decided, newest first: overrides, consents granted and revoked, agents registered.",
+    "operationId": "list_audit_audit_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Action"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_AuditOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Audit",
+    "tags": [
+     "audit"
     ]
    }
   },
@@ -6448,6 +8190,196 @@
     "summary": "Get Comparison Markdown",
     "tags": [
      "compare"
+    ]
+   }
+  },
+  "/consents": {
+   "get": {
+    "description": "Every consent ever granted, newest first, with whether it is still in force.",
+    "operationId": "list_consents_consents_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ConsentOut"
+         },
+         "title": "Response List Consents Consents Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Consents",
+    "tags": [
+     "consent"
+    ]
+   },
+   "post": {
+    "description": "Allow one class of data to be sent to one named provider. Nothing is sent by granting.",
+    "operationId": "post_consent_consents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConsentCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Consent",
+    "tags": [
+     "consent"
+    ]
+   }
+  },
+  "/consents/{consent_id}/revoke": {
+   "post": {
+    "description": "Take a consent back. From here on, whatever it allowed is refused.",
+    "operationId": "post_revoke_consents__consent_id__revoke_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "consent_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Consent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConsentRevoke"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Revoke",
+    "tags": [
+     "consent"
     ]
    }
   },
@@ -7050,6 +8982,154 @@
     ]
    }
   },
+  "/experiments/{experiment_id}/judge": {
+   "post": {
+    "description": "Ask one judge about every graded attempt of an experiment.",
+    "operationId": "post_experiment_judge_experiments__experiment_id__judge_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExperimentJudgeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JudgeRunOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Experiment Judge",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
+  "/experiments/{experiment_id}/judge/dry-run": {
+   "post": {
+    "description": "Build every request a judge would be given, record each one's size, and send nothing.",
+    "operationId": "post_dry_run_experiments__experiment_id__judge_dry_run_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExperimentJudgeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DryRunOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Dry Run",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
   "/experiments/{experiment_id}/start": {
    "post": {
     "description": "Re-verify the dataset's integrity and queue every attempt. A second start is refused.",
@@ -7467,6 +9547,114 @@
      }
     },
     "summary": "Health",
+    "tags": [
+     "status"
+    ]
+   }
+  },
+  "/judges": {
+   "get": {
+    "description": "The registered judges. A model judge is an interface only: it is unverified and cannot be asked.",
+    "operationId": "list_judges_judges_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/JudgeOut"
+         },
+         "title": "Response List Judges Judges Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Judges",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
+  "/onboarding": {
+   "get": {
+    "description": "What a fresh installation still needs before it shows a result, each step with how to do it.",
+    "operationId": "read_onboarding_onboarding_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Onboarding",
     "tags": [
      "status"
     ]
@@ -8530,6 +10718,62 @@
     ]
    }
   },
+  "/rubrics": {
+   "get": {
+    "description": "Every recorded rubric version, newest first within each check.",
+    "operationId": "list_rubrics_rubrics_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RubricOut"
+         },
+         "title": "Response List Rubrics Rubrics Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Rubrics",
+    "tags": [
+     "judges"
+    ]
+   }
+  },
   "/runs": {
    "get": {
     "description": "Every run, newest experiment first.",
@@ -8682,6 +10926,58 @@
     "summary": "Explain Run",
     "tags": [
      "evidence"
+    ]
+   }
+  },
+  "/settings": {
+   "get": {
+    "description": "How this installation is set up. Credentials are listed by variable name only.",
+    "operationId": "read_settings_settings_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Settings",
+    "tags": [
+     "status"
     ]
    }
   },

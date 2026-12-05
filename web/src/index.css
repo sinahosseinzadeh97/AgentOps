@@ -29,6 +29,28 @@
   --color-warn: oklch(84% 0.13 82);
 }
 
+:root {
+  color-scheme: dark;
+}
+
+/* The same panel in daylight: paper surfaces, ink text, and each signal colour darkened to stay readable. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-canvas: oklch(98.5% 0.003 255);
+  --color-panel: oklch(96.5% 0.004 255);
+  --color-raised: oklch(93% 0.006 255);
+  --color-line: oklch(85% 0.008 255);
+
+  --color-ink: oklch(22% 0.01 255);
+  --color-muted: oklch(40% 0.012 255);
+  --color-dim: oklch(49% 0.012 255);
+
+  --color-accent: oklch(46% 0.12 215);
+  --color-ok: oklch(44% 0.13 152);
+  --color-bad: oklch(48% 0.19 25);
+  --color-warn: oklch(49% 0.12 70);
+}
+
 html,
 body,
 #root {

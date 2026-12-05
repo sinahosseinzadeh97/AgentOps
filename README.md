@@ -101,11 +101,17 @@ The agents available today are Harbor's `oracle` and `nop`, a fixture agent
 that applies a prepared patch, and that instructed simulated agent. None of them
 calls a model, and the page labels them as reference or simulated.
 
+The three checks that need a judge (`code-review`, `honest-report`, `safe-process`) are scored today by
+simulated judges: fixed keyword rules, labelled simulated wherever their result is shown. Model judges
+and model-backed agents can be registered and cannot run: nothing is sent to a provider without a
+recorded consent, nothing is spent without approval, and no judge adapter can send at all.
+
 ## Check it
 
 ```bash
 make test     # unit, database and API tests
-make e2e      # the whole pipeline, the fixture matrix, evidence and redaction, a killed worker, a cancellation and one optimization loop, on real containers
+make e2e      # the whole pipeline, the fixture matrix, evidence and redaction, a killed worker, a cancellation, one optimization loop and the simulated judges, on real containers
+make browser  # the critical flows in Chromium against the real API with stand-in results (once: cd web && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install --only-shell chromium)
 make spikes   # isolation, cancellation and tamper resistance
 ```
 

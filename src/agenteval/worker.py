@@ -11,8 +11,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import shutil
 import threading
 import time
+import tomllib
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,12 +28,14 @@ from sqlalchemy.orm import Session
 from agenteval import evidence as evidence_store
 from agenteval.agents import BUNDLE_MARK, TASK_PREFIX
 from agenteval.config import Settings, get_settings
+from agenteval.consent import clear_agent
 from agenteval.db import get_engine, session_scope
 from agenteval.evidence import Evidence
-from agenteval.experiments import roll_up
+from agenteval.experiments import ExperimentError, roll_up
 from agenteval.guardian import Policy, PolicyError, load_policy, policies_for
 from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec, network_enforcement
-from agenteval.models import Attempt, AttemptEvent, EvaluatorResult, Experiment, Job, Run
+from agenteval.metrics import JUDGES
+from agenteval.models import AgentConfig, Attempt, AttemptEvent, EvaluatorResult, Experiment, Job, Run
 from agenteval.queue import claim, enqueue
 from agenteval.redaction import credential_values, redact_text
 from agenteval.states import transition, try_transition
@@ -82,8 +87,72 @@ def write_instructions(settings: Settings, attempt: Attempt, try_no: int) -> Pat
     return path
 
 
-def build_spec(attempt: Attempt, try_no: int, instructions: Path | None = None) -> TrialSpec:
-    """How to run this try. `instructions` is the run's bundle as a file, for an agent that takes one."""
+_AGENT_TABLE = re.compile(r"^\[agent\][ \t]*$", re.MULTILINE)
+AGENT_POLICY = "no-network"  # Harbor's name for: nothing but the agent's own inference host
+
+
+def under_policy(config: str) -> str:
+    """A task.toml whose agent phase runs under Harbor's `no-network` policy. ValueError when it cannot.
+
+    Nothing else is accepted for an agent that needs the network. A task's own allow-list could name this
+    machine, and a policy set per step overrides the agent's, so a task with either is not launched.
+    """
+    task = tomllib.loads(config)
+    if "steps" in task:
+        raise ValueError("a task with steps sets its network policy per step, which is not supported here")
+    declared = task.get("agent", {})
+    if not isinstance(declared, dict) or "network_mode" not in declared:
+        line = f'network_mode = "{AGENT_POLICY}"'
+        config, placed = _AGENT_TABLE.subn(lambda found: f"{found.group(0)}\n{line}", config, count=1)
+        if not placed:
+            if declared:
+                raise ValueError("the agent's network policy cannot be set in this task.toml")
+            config += f"\n[agent]\n{line}\n"
+    applied = tomllib.loads(config).get("agent")
+    mode = applied.get("network_mode") if isinstance(applied, dict) else None
+    if mode is None:  # the line landed somewhere that is not the agent's table
+        raise ValueError("the agent's network policy cannot be set in this task.toml")
+    if mode != AGENT_POLICY or "allowed_hosts" in applied:
+        raise ValueError(
+            f"an agent that needs the network runs only under {AGENT_POLICY!r}: the task asks for {mode!r}"
+        )
+    return config
+
+
+def restricted_task(settings: Settings, attempt: Attempt, try_no: int) -> Path:
+    """A copy of the stored task whose agent phase runs under Harbor's own network policy.
+
+    For an agent that needs its model's host. Harbor allows that host by itself once a policy is set;
+    with none, the trial is on an open network and reaches this machine's API through
+    `host.docker.internal` (measured in spikes/host_api_reach.sh). The stored task is not touched: its
+    digest was checked just before, and the copy differs from it by this one line.
+
+    ValueError when the policy cannot be put into the task. Such a trial is not launched.
+    """
+    source = Path(attempt.task_version.path)
+    target = settings.jobs_dir / f"{job_name(attempt.id, try_no)}.task" / source.name
+    shutil.copytree(source, target, dirs_exist_ok=True)
+    config = target / "task.toml"
+    config.write_text(under_policy(config.read_text()))
+    return target
+
+
+def launch_problem(session: Session, agent: AgentConfig) -> str | None:
+    """Why this agent may not be launched now, or None. A consent can be revoked after a trial was queued."""
+    try:
+        clear_agent(session, agent)
+    except ExperimentError as refused:
+        return f"{refused.code}: {refused.message}"
+    if agent.credential_env and not os.environ.get(agent.credential_env):
+        return f"the credential variable {agent.credential_env} is not set for the worker"
+    return None
+
+
+def build_spec(attempt: Attempt, try_no: int, instructions: Path | None = None, run_dir: Path | None = None) -> TrialSpec:  # fmt: skip
+    """How to run this try. `instructions` is the run's bundle as a file, for an agent that takes one.
+
+    `run_dir` is the folder Harbor is given when it is not the stored task itself (`restricted_task`).
+    """
     task_dir = Path(attempt.task_version.path)
     agent = attempt.run.agent_config
     kwargs = {}
@@ -94,12 +163,13 @@ def build_spec(attempt: Attempt, try_no: int, instructions: Path | None = None) 
             continue  # a run without a bundle: the agent works without an instruction file
         kwargs[key] = _resolve(task_dir, value)
     return TrialSpec(
-        task_dir=task_dir,
+        task_dir=run_dir or task_dir,
         job_name=job_name(attempt.id, try_no),
         agent=agent.harbor_agent,
         model=agent.model,
         agent_kwargs=kwargs,
         needs_network=agent.needs_network,
+        credential_env=agent.credential_env,
     )
 
 
@@ -177,6 +247,8 @@ def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancel
     elif outcome.rewards is not None:
         session.execute(delete(EvaluatorResult).where(EvaluatorResult.attempt_id == attempt.id))
         for evaluator in attempt.task_version.evaluators:
+            if evaluator["id"] in JUDGES:
+                continue  # a judged check is scored by a judge: a verifier's number for it is never kept
             score = scores[evaluator["id"]] = outcome.rewards.get(evaluator["id"])
             status = "scored" if score is not None else "missing"
             session.add(
@@ -307,13 +379,17 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
         job = session.get_one(Job, job_id)
         attempt = job.attempt
         attempt_id, try_no = attempt.id, job.try_no
-        problem = task_problem(attempt)
+        agent = attempt.run.agent_config
+        problem = task_problem(attempt) or launch_problem(session, agent)
         spec = None
         if problem is None:
             try:
                 instructions = write_instructions(runner.settings, attempt, job.try_no)
-                spec = build_spec(attempt, job.try_no, instructions)
-            except ValueError as invalid:
+                run_dir = (
+                    restricted_task(runner.settings, attempt, job.try_no) if agent.needs_network else None
+                )
+                spec = build_spec(attempt, job.try_no, instructions, run_dir)
+            except (ValueError, OSError) as invalid:
                 problem = str(invalid)
         started = try_transition(
             session,

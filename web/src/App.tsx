@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { errorMessage, readiness } from './shared/api'
-import { useView } from './shared/navigation'
-import type { View } from './shared/navigation'
+import { useView, VIEWS } from './shared/navigation'
+import { useTheme } from './shared/theme'
+import { AgentsPage } from './features/agents/AgentsPage'
+import { AuditPage } from './features/audit/AuditPage'
+import { OnboardingPage } from './features/onboarding/OnboardingPage'
+import { SettingsPage } from './features/settings/SettingsPage'
 import { ExperimentsPage } from './features/experiments/ExperimentsPage'
 import { ComparePage } from './features/compare/ComparePage'
 import { OptimizationPage } from './features/optimization/OptimizationPage'
@@ -38,6 +42,21 @@ function Readiness() {
   )
 }
 
+/** Switches between the dark and the light theme. The choice is remembered in this browser. */
+function ThemeToggle() {
+  const [theme, select] = useTheme()
+  const other = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      onClick={() => select(other)}
+      className="rounded-sm border border-line px-2 py-0.5 font-mono text-[11px] text-muted transition-colors duration-150 hover:text-accent"
+    >
+      {other} theme
+    </button>
+  )
+}
+
 export function App() {
   const [view, selectView] = useView()
   return (
@@ -50,7 +69,7 @@ export function App() {
           </span>
         </p>
         <nav aria-label="Views" className="flex flex-wrap gap-4">
-          {(['overview', 'experiments', 'compare', 'optimization', 'failures', 'guardian', 'repositories', 'datasets', 'builder'] satisfies View[]).map((name) => (
+          {VIEWS.filter((name) => name !== 'attempt').map((name) => (
             <button
               type="button"
               key={name}
@@ -62,7 +81,10 @@ export function App() {
             </button>
           ))}
         </nav>
-        <Readiness />
+        <div className="flex items-center gap-4">
+          <Readiness />
+          <ThemeToggle />
+        </div>
       </header>
       <div className="min-h-0 flex-1">
         {view === 'overview' && <OverviewPage />}
@@ -75,6 +97,10 @@ export function App() {
         {view === 'repositories' && <RepositoriesPage />}
         {view === 'datasets' && <DatasetsPage />}
         {view === 'builder' && <BuilderPage />}
+        {view === 'agents' && <AgentsPage />}
+        {view === 'audit' && <AuditPage />}
+        {view === 'settings' && <SettingsPage />}
+        {view === 'onboarding' && <OnboardingPage />}
       </div>
     </div>
   )

@@ -15,7 +15,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 from sqlalchemy import select
 
-from agenteval import bundles, metrics, optimization, stats
+from agenteval import bundles, cli_judging, metrics, optimization, rubrics, stats
 from agenteval.agents import seed_agents
 from agenteval.builder import BuildError, build_benchmark, spec_dirs
 from agenteval.comparison import compare, resolve_run
@@ -52,6 +52,8 @@ def _seed() -> int:
     with session_scope() as session:
         for agent in seed_agents(session):
             print(f"agent {agent.name} ({agent.kind}, {agent.verification})")
+        for check, rubric in rubrics.ensure_rubrics(session).items():
+            print(f"rubric {check} v{rubric.version}")
     return 0
 
 
@@ -366,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aes", description="AgentEval Studio")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("db", help="database migrations").add_argument("action", choices=["upgrade"])
-    commands.add_parser("seed", help="record the built-in reference and fixture agents")
+    commands.add_parser("seed", help="record the built-in reference and fixture agents, and the rubrics")
     repo = commands.add_parser("repo", help="import repositories read-only and profile them").add_subparsers(
         dest="action", required=True
     )
@@ -468,6 +470,7 @@ def main(argv: list[str] | None = None) -> int:
             step.add_argument("--by", required=True)
         if action in ("reject", "rollback"):
             step.add_argument("--reason", required=True)
+    cli_judging.register(commands)
     commands.add_parser("api", help="run the control plane").add_argument("--port", type=int, default=8000)
     commands.add_parser("worker", help="run the worker")
     args = parser.parse_args(argv)
@@ -507,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
                 return _bundle_list()
             case "optimize":
                 return _optimize(args)
+            case "judge" | "consent" | "agent" | "audit":
+                return cli_judging.run(args)
             case "api":
                 return _api(args.port)
             case _:

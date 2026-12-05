@@ -7,6 +7,7 @@ import { RunsTable } from './RunsTable'
 import { KindLabel } from '../../shared/agents'
 import { DataTable, Section } from '../../shared/layout'
 import { METRICS, metricLabel } from '../../shared/metric-definitions'
+import { JudgedBy } from '../../shared/metrics'
 import { Button, Notice, Unavailable } from '../../shared/ui'
 
 type ReportViewProps = {
@@ -84,7 +85,7 @@ export function ReportView({ report, onMetric, onJson, onMarkdown, exportError }
     <article className="flex flex-col gap-8 px-8 py-6">
       <header className="flex items-start justify-between gap-6">
         <div>
-          <h2 className="text-[22px] font-semibold tracking-tight">{metricLabel(report.metric)}: {report.runs.length} runs compared</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">{metricLabel(report.metric)}: {report.runs.length} runs compared<JudgedBy sources={report.judged_by ?? []} /></h2>
           <p className="mt-1 text-muted">
             <span className="font-mono text-ink">{dataset.name} v{dataset.version}</span> · {plural(dataset.tasks, 'task')} ·{' '}
             {plural(report.attempts_per_task, 'attempt')} per task · integrity{' '}

@@ -1,4 +1,4 @@
-.PHONY: up down api worker web api-types test e2e spikes
+.PHONY: up down api worker web api-types test e2e browser spikes
 
 up: ## start Postgres and apply migrations
 	docker compose up -d --wait db
@@ -25,6 +25,9 @@ test: ## unit and integration tests (needs `make up`)
 
 e2e: ## real Harbor trials in Docker
 	uv run pytest -m docker
+
+browser: ## the critical flows in Chromium, against the real API with stand-in results (needs `make up`)
+	cd web && npm run browser
 
 spikes: ## M0 isolation, cancellation and tamper checks
 	bash spikes/run_all.sh

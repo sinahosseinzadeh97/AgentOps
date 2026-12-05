@@ -22,6 +22,7 @@ class Settings:
     worker_concurrency: int
     cors_origins: tuple[str, ...]
     allowed_hosts: tuple[str, ...]
+    paid_calls_approved: bool  # off unless AES_PAID_CALLS_APPROVED=1: nothing that costs money starts
 
     @property
     def task_store(self) -> Path:
@@ -65,4 +66,5 @@ def get_settings() -> Settings:
         allowed_hosts=tuple(
             h.strip() for h in env.get("AES_ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",") if h.strip()
         ),
+        paid_calls_approved=env.get("AES_PAID_CALLS_APPROVED") == "1",
     )

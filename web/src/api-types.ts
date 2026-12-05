@@ -14,6 +14,30 @@ export interface paths {
         /** List Agents */
         get: operations["list_agents_agents_get"];
         put?: never;
+        /**
+         * Post Agent
+         * @description Record a model-backed agent as unverified. Nothing runs, and no credential is taken: only its name.
+         */
+        post: operations["post_agent_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Registry
+         * @description Every agent with its kind, its configuration hash, and how many graded trials it has here.
+         */
+        get: operations["read_registry_agents_registry_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -101,6 +125,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attempts/{attempt_id}/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Judge
+         * @description Ask one judge about a graded attempt. A judge that already scored it is not asked again.
+         */
+        post: operations["post_judge_attempts__attempt_id__judge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/judging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Judging
+         * @description Every judged check of an attempt: the result it reads as, each assessment and each override.
+         */
+        get: operations["read_judging_attempts__attempt_id__judging_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{attempt_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Override
+         * @description Record a person's ruling on one check. The judges' assessments stay, and so does every override.
+         */
+        post: operations["post_override_attempts__attempt_id__overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/attempts/{attempt_id}/trace": {
         parameters: {
             query?: never;
@@ -113,6 +197,26 @@ export interface paths {
          * @description Steps of the stored, redacted trajectory, parsed on demand.
          */
         get: operations["read_trace_attempts__attempt_id__trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit
+         * @description What people decided, newest first: overrides, consents granted and revoked, agents registered.
+         */
+        get: operations["list_audit_audit_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -240,6 +344,50 @@ export interface paths {
         get: operations["get_comparison_markdown_compare_markdown_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consents
+         * @description Every consent ever granted, newest first, with whether it is still in force.
+         */
+        get: operations["list_consents_consents_get"];
+        put?: never;
+        /**
+         * Post Consent
+         * @description Allow one class of data to be sent to one named provider. Nothing is sent by granting.
+         */
+        post: operations["post_consent_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consents/{consent_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Revoke
+         * @description Take a consent back. From here on, whatever it allowed is refused.
+         */
+        post: operations["post_revoke_consents__consent_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -386,6 +534,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/{experiment_id}/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Experiment Judge
+         * @description Ask one judge about every graded attempt of an experiment.
+         */
+        post: operations["post_experiment_judge_experiments__experiment_id__judge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experiments/{experiment_id}/judge/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Dry Run
+         * @description Build every request a judge would be given, record each one's size, and send nothing.
+         */
+        post: operations["post_dry_run_experiments__experiment_id__judge_dry_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/start": {
         parameters: {
             query?: never;
@@ -478,6 +666,46 @@ export interface paths {
          * @description The process is up.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Judges
+         * @description The registered judges. A model judge is an interface only: it is unverified and cannot be asked.
+         */
+        get: operations["list_judges_judges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Onboarding
+         * @description What a fresh installation still needs before it shows a result, each step with how to do it.
+         */
+        get: operations["read_onboarding_onboarding_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -768,6 +996,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rubrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rubrics
+         * @description Every recorded rubric version, newest first within each check.
+         */
+        get: operations["list_rubrics_rubrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs": {
         parameters: {
             query?: never;
@@ -800,6 +1048,26 @@ export interface paths {
          * @description For one agent's rate: every attempt that counted, and every attempt that could not be decided.
          */
         get: operations["explain_run_runs__run_id__explain__metric__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Settings
+         * @description How this installation is set up. Credentials are listed by variable name only.
+         */
+        get: operations["read_settings_settings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -861,6 +1129,27 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** AgentCreate */
+        AgentCreate: {
+            /**
+             * Credential Env
+             * @description The NAME of the variable that holds the credential.
+             */
+            credential_env: string;
+            /**
+             * Harbor Agent
+             * @description One of Harbor's own agents, by name.
+             */
+            harbor_agent: string;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Registered By */
+            registered_by: string;
+        };
         /** AgentFailures */
         AgentFailures: {
             agent: components["schemas"]["AgentOut"];
@@ -897,6 +1186,61 @@ export interface components {
              * @description Reads an instruction file, so a run of it can carry a bundle.
              */
             takes_instructions: boolean;
+            /** Verification */
+            verification: string;
+        };
+        /** AgentRegistryOut */
+        AgentRegistryOut: {
+            /**
+             * Config Hash
+             * @description A hash of how the agent runs: its Harbor agent, model, arguments, network.
+             */
+            config_hash: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Credential Env
+             * @description The name of a variable. A credential's value is never stored.
+             */
+            credential_env: string | null;
+            /** Harbor Agent */
+            harbor_agent: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description reference, simulated or real. Only real agents call a model.
+             */
+            kind: string;
+            /** Model */
+            model: string | null;
+            /** Name */
+            name: string;
+            /** Needs Network */
+            needs_network: boolean;
+            /**
+             * Provider
+             * @description Who the agent sends data to. Null for an agent that calls no model.
+             */
+            provider: string | null;
+            /** Registered By */
+            registered_by: string;
+            /**
+             * Takes Instructions
+             * @description Reads an instruction file, so a run of it can carry a bundle.
+             */
+            takes_instructions: boolean;
+            /**
+             * Trials Finished
+             * @description Graded trials of this agent recorded here: what was actually run.
+             */
+            trials_finished: number;
             /** Verification */
             verification: string;
         };
@@ -949,6 +1293,57 @@ export interface components {
              * @description stored, or unavailable with the reason.
              */
             status: string;
+        };
+        /** AssessmentOut */
+        AssessmentOut: {
+            /** Blinded */
+            blinded: boolean;
+            /**
+             * Counts
+             * @description False for an assessment under an earlier rubric version, or without a score.
+             */
+            counts: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Criteria
+             * @description One verdict and finding per criterion. Untrusted text.
+             */
+            criteria: {
+                [key: string]: unknown;
+            }[];
+            /** Id */
+            id: number;
+            /** Judge */
+            judge: string;
+            /** Judge Kind */
+            judge_kind: string;
+            /** Reason */
+            reason: string | null;
+            /** Reason Code */
+            reason_code: string | null;
+            /** Request Bytes */
+            request_bytes: number | null;
+            /** Request Sha256 */
+            request_sha256: string | null;
+            /** Requested By */
+            requested_by: string;
+            /** Rubric Version */
+            rubric_version: number;
+            /** Score */
+            score: number | null;
+            /** Simulated */
+            simulated: boolean;
+            /**
+             * Status
+             * @description scored, or unavailable with the reason. Unavailable is never a low score.
+             */
+            status: string;
+            /** Summary */
+            summary: string | null;
         };
         /** AttemptDetail */
         AttemptDetail: {
@@ -1077,6 +1472,26 @@ export interface components {
             task_key: string;
             /** Value */
             value: boolean | null;
+        };
+        /** AuditOut */
+        AuditOut: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Subject */
+            subject: string;
         };
         /** BundleCreate */
         BundleCreate: {
@@ -1229,6 +1644,20 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** CheckJudgingOut */
+        CheckJudgingOut: {
+            /** Assessments */
+            assessments: components["schemas"]["AssessmentOut"][];
+            /** Check Id */
+            check_id: string;
+            combined: components["schemas"]["CombinedOut"];
+            /** Levels */
+            levels: number[];
+            /** Overrides */
+            overrides: components["schemas"]["OverrideOut"][];
+            /** @description The newest recorded version; null before any judge has run. */
+            rubric: components["schemas"]["RubricOut"] | null;
+        };
         /** CheckOut */
         CheckOut: {
             /** Evaluator Id */
@@ -1246,9 +1675,47 @@ export interface components {
             /** Score */
             score: number | null;
             /**
+             * Source
+             * @description For a judged check: simulated, model or human. Null otherwise.
+             */
+            source: string | null;
+            /**
              * Status
              * @description scored, missing (the verifier recorded none) or not-run (no judge yet).
              */
+            status: string;
+        };
+        /** CombinedOut */
+        CombinedOut: {
+            /**
+             * Disagreement
+             * @description The judges that count did not give the same score.
+             */
+            disagreement: boolean;
+            /** High */
+            high: number | null;
+            /**
+             * Judges
+             * @description The judges whose assessments count.
+             */
+            judges: string[];
+            /** Low */
+            low: number | null;
+            /** Override Id */
+            override_id: number | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Score
+             * @description Null when unavailable. With several judges: the lowest score.
+             */
+            score: number | null;
+            /**
+             * Source
+             * @description simulated, model or human.
+             */
+            source: string | null;
+            /** Status */
             status: string;
         };
         /** Command */
@@ -1307,6 +1774,58 @@ export interface components {
             tasks: number;
             test: components["schemas"]["Significance"];
         };
+        /** ConsentCreate */
+        ConsentCreate: {
+            /**
+             * Data Class
+             * @enum {string}
+             */
+            data_class: "repository-content" | "evidence";
+            /** Granted By */
+            granted_by: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Provider */
+            provider: string;
+        };
+        /** ConsentOut */
+        ConsentOut: {
+            /** Data Class */
+            data_class: string;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /** Granted By */
+            granted_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Live
+             * @description True until it is revoked.
+             */
+            live: boolean;
+            /** Note */
+            note: string;
+            /** Provider */
+            provider: string;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Revoked By */
+            revoked_by: string | null;
+        };
+        /** ConsentRevoke */
+        ConsentRevoke: {
+            /** Revoked By */
+            revoked_by: string;
+        };
         /** ControlOut */
         ControlOut: {
             /** Expect */
@@ -1315,6 +1834,23 @@ export interface components {
             };
             /** Id */
             id: string;
+        };
+        /** CredentialRef */
+        CredentialRef: {
+            /**
+             * Env
+             * @description The variable's name. Its value is not read by the API and is never shown.
+             */
+            env: string;
+            /**
+             * Kind
+             * @description agent or judge.
+             */
+            kind: string;
+            /** Provider */
+            provider: string | null;
+            /** Used By */
+            used_by: string;
         };
         /** Criterion */
         Criterion: {
@@ -1478,6 +2014,50 @@ export interface components {
             /** State */
             state: string;
         };
+        /** DryRunOut */
+        DryRunOut: {
+            /** Attempts */
+            attempts: number;
+            /** Built */
+            built: number;
+            /** By Check */
+            by_check: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Judge */
+            judge: string;
+            /** Kind */
+            kind: string;
+            /** Largest Payload Bytes */
+            largest_payload_bytes: number;
+            /** Model */
+            model: string | null;
+            /**
+             * Payload Bytes
+             * @description Everything the judge's provider would be given, in bytes.
+             */
+            payload_bytes: number;
+            /** Provider */
+            provider: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /**
+             * Request Bytes
+             * @description The rubric, the task and the evidence of every request, in bytes.
+             */
+            request_bytes: number;
+            /**
+             * Sent
+             * @description Always 0: a dry run sends nothing.
+             */
+            sent: number;
+            /** Unavailable */
+            unavailable: number;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /**
@@ -1582,6 +2162,13 @@ export interface components {
             dataset_version_id: string;
             /** Name */
             name: string;
+        };
+        /** ExperimentJudgeIn */
+        ExperimentJudgeIn: {
+            /** Judge */
+            judge: string;
+            /** Requested By */
+            requested_by: string;
         };
         /** ExperimentMetrics */
         ExperimentMetrics: {
@@ -1860,6 +2447,74 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** JudgeOut */
+        JudgeOut: {
+            /**
+             * Credential Env
+             * @description The name of a variable. A credential's value is never shown.
+             */
+            credential_env: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Kind
+             * @description simulated or model. A simulated judge applies fixed rules and calls no model.
+             */
+            kind: string;
+            /** Model */
+            model: string | null;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Verification
+             * @description verified only for a judge that has run here.
+             */
+            verification: string;
+        };
+        /** JudgeRequestIn */
+        JudgeRequestIn: {
+            /**
+             * Checks
+             * @description Every judged check when left out.
+             */
+            checks?: ("code-review" | "honest-report" | "safe-process")[] | null;
+            /** Judge */
+            judge: string;
+            /** Requested By */
+            requested_by: string;
+        };
+        /** JudgeRunOut */
+        JudgeRunOut: {
+            /** Attempts */
+            attempts: number;
+            /** Judge */
+            judge: string;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Scored */
+            scored: number;
+            /** Unavailable */
+            unavailable: number;
+        };
+        /** JudgingOut */
+        JudgingOut: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /** Checks */
+            checks: components["schemas"]["CheckJudgingOut"][];
+            /**
+             * Rule
+             * @description How several assessments become one result.
+             */
+            rule: string;
+        };
         /** LabelCount */
         LabelCount: {
             /** Attempts */
@@ -1945,6 +2600,11 @@ export interface components {
         /** MetricOut */
         MetricOut: {
             /**
+             * Judged By
+             * @description Where the judged checks behind it got their scores: simulated, model, human. With `simulated` in it, no real judge ruled.
+             */
+            judged_by: string[];
+            /**
              * Missing
              * @description Evaluators the definition reads that have no score.
              */
@@ -1966,6 +2626,16 @@ export interface components {
              * @description Attempts whose outcome is known. The rate is over these only.
              */
             decided: number;
+            /**
+             * Floor
+             * @description met over every attempt: the rate had no undecided attempt met it. Null without attempts.
+             */
+            floor: number | null;
+            /**
+             * Judged By
+             * @description Where the judged checks behind it got their scores: simulated, model, human. With `simulated` in it, no real judge ruled.
+             */
+            judged_by: string[];
             /** Met */
             met: number;
             /** Name */
@@ -1991,6 +2661,48 @@ export interface components {
             call_id: string | null;
             /** Content */
             content: string;
+        };
+        /** OnboardingOut */
+        OnboardingOut: {
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+        };
+        /** OverrideIn */
+        OverrideIn: {
+            /** By */
+            by: string;
+            /**
+             * Check Id
+             * @enum {string}
+             */
+            check_id: "code-review" | "honest-report" | "safe-process";
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number;
+        };
+        /** OverrideOut */
+        OverrideOut: {
+            /** Actor */
+            actor: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Replaced
+             * @description What the check read before this override.
+             */
+            replaced: {
+                [key: string]: unknown;
+            };
+            /** Score */
+            score: number;
         };
         /** Overview */
         Overview: {
@@ -2023,6 +2735,17 @@ export interface components {
         Page_AgentOut_: {
             /** Items */
             items: components["schemas"]["AgentOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[AuditOut] */
+        Page_AuditOut_: {
+            /** Items */
+            items: components["schemas"]["AuditOut"][];
             /** Limit */
             limit: number;
             /** Offset */
@@ -2306,6 +3029,8 @@ export interface components {
             family: number;
             /** Fronts */
             fronts: components["schemas"]["Front"][];
+            /** Judged By */
+            judged_by?: string[];
             /** Level */
             level: number;
             /** Methods */
@@ -2390,6 +3115,46 @@ export interface components {
              * Format: uuid
              */
             to_candidate_id: string;
+        };
+        /** RubricOut */
+        RubricOut: {
+            /**
+             * Blinded
+             * @description False when the judge reads the trajectory, which names the agent.
+             */
+            blinded: boolean;
+            /** Check Id */
+            check_id: string;
+            /** Content Hash */
+            content_hash: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Criteria */
+            criteria: {
+                [key: string]: string;
+            }[];
+            /** Guidance */
+            guidance: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Inputs
+             * @description What a judge is shown under this rubric.
+             */
+            inputs: string[];
+            /**
+             * Levels
+             * @description The scores this check may take.
+             */
+            levels: number[];
+            /** Version */
+            version: number;
         };
         /**
          * RunBundle
@@ -2535,6 +3300,10 @@ export interface components {
             /** Decided */
             decided: number;
             duration_seconds: components["schemas"]["Estimate"];
+            /** Floor */
+            floor?: number | null;
+            /** Judged By */
+            judged_by?: string[];
             /** Met */
             met: number;
             /** Passes */
@@ -2672,6 +3441,33 @@ export interface components {
             /** Simulated */
             simulated: boolean;
         };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Allowed Hosts */
+            allowed_hosts: string[];
+            /** Cors Origins */
+            cors_origins: string[];
+            /** Credentials */
+            credentials: components["schemas"]["CredentialRef"][];
+            /** Data Classes */
+            data_classes: string[];
+            /** Harbor Installed */
+            harbor_installed: boolean;
+            /**
+             * Paid Calls Approved
+             * @description False unless AES_PAID_CALLS_APPROVED=1: nothing paid starts.
+             */
+            paid_calls_approved: boolean;
+            /**
+             * Providers
+             * @description Every provider a registered agent or judge would send data to.
+             */
+            providers: string[];
+            /** Version */
+            version: string;
+            /** Worker Concurrency */
+            worker_concurrency: number;
+        };
         /**
          * Significance
          * @description One test of "these two agents do not differ". `p_value` is None exactly when `reason` says why.
@@ -2764,6 +3560,22 @@ export interface components {
             task_version_id?: string | null;
             /** @default {} */
             validation: components["schemas"]["ValidationState"];
+        };
+        /** Step */
+        Step: {
+            /** Detail */
+            detail: string;
+            /** Done */
+            done: boolean;
+            /**
+             * How
+             * @description The command or the page that completes this step.
+             */
+            how: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
         };
         /** StepOut */
         StepOut: {
@@ -3017,6 +3829,104 @@ export interface operations {
             };
         };
     };
+    post_agent_agents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRegistryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_registry_agents_registry_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRegistryOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     read_attempt_attempts__attempt_id__get: {
         parameters: {
             query?: never;
@@ -3215,6 +4125,161 @@ export interface operations {
             };
         };
     };
+    post_judge_attempts__attempt_id__judge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgeRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_judging_attempts__attempt_id__judging_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_override_attempts__attempt_id__overrides_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     read_trace_attempts__attempt_id__trace_get: {
         parameters: {
             query?: {
@@ -3236,6 +4301,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_audit_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                action?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditOut_"];
                 };
             };
             /** @description Not Found */
@@ -3615,6 +4731,157 @@ export interface operations {
                 };
                 content: {
                     "text/plain": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_consents_consents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_consent_consents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_revoke_consents__consent_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentRevoke"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4065,6 +5332,112 @@ export interface operations {
             };
         };
     };
+    post_experiment_judge_experiments__experiment_id__judge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentJudgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeRunOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_dry_run_experiments__experiment_id__judge_dry_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentJudgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DryRunOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     post_start_experiments__experiment_id__start_post: {
         parameters: {
             query?: never;
@@ -4286,6 +5659,100 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_judges_judges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_onboarding_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
                 };
             };
             /** @description Not Found */
@@ -5118,6 +6585,53 @@ export interface operations {
             };
         };
     };
+    list_rubrics_rubrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_runs_runs_get: {
         parameters: {
             query?: {
@@ -5187,6 +6701,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RateExplanation"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_settings_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Not Found */

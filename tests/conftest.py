@@ -23,7 +23,10 @@ from agenteval.agents import seed_agents
 from agenteval.api import app
 from agenteval.cli import main as aes
 from agenteval.config import REPO_ROOT, get_settings
+from agenteval.consent import grant
 from agenteval.db import get_engine, session_scope
+from agenteval.judge_request import REPOSITORY_CONTENT
+from agenteval.judges import ModelJudge, NoTransport
 from agenteval.models import AgentConfig, DatasetVersion, TaskVersion
 from agenteval.tasks import create_dataset_version, freeze_dataset, import_task, record_validation
 from agenteval.validation import KINDS, Validation
@@ -32,6 +35,7 @@ DEMO_TASK = REPO_ROOT / "demo/tasks/ledgerly--tax-rounding-half-up"
 # The agents that need no instruction file: Harbor's two reference agents and the three patch fixtures.
 PLAIN_AGENTS = ("oracle", "nop", "fixture-alt-fix", "fixture-wrong-fix", "fixture-regression")
 TABLES = (
+    "audit_log, judge_dry_run, human_override, judge_assessment, consent, rubric, "
     "ledger_entry, holdout_evaluation, champion_change, optimization_candidate, optimization_session, "
     "instruction_bundle, "
     "attempt_event, policy_violation, policy_evaluation, policy_version, failure_label, artifact, "
@@ -58,6 +62,55 @@ def clean(database: None) -> None:
     shutil.rmtree(get_settings().repo_store, ignore_errors=True)
     # Artifacts belong to attempt rows that were just removed: what one test stored is not the next one's.
     shutil.rmtree(get_settings().artifact_store, ignore_errors=True)
+
+
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+@pytest.fixture(autouse=True)
+def nothing_leaves(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Every test fails if a model judge's adapter is invoked, or if this process connects off this machine.
+
+    Yields what was caught, for the one test that provokes it on purpose and then clears the list.
+    """
+    caught: list[str] = []
+
+    def judge(self: ModelJudge, request: object) -> None:
+        caught.append(f"{self.name} was asked to judge")
+        raise NoTransport(self.name)
+
+    connect = socket.socket.connect
+
+    def local_only(self: socket.socket, address: object, *rest: object) -> object:
+        if isinstance(address, tuple) and address[0] not in LOOPBACK:
+            caught.append(f"a connection to {address[0]}")
+            raise OSError(f"tests do not connect to {address[0]}")
+        return connect(self, address, *rest)
+
+    monkeypatch.setattr(ModelJudge, "judge", judge)
+    monkeypatch.setattr(socket.socket, "connect", local_only)
+    yield caught
+    assert not caught, f"something tried to leave this machine: {caught}"
+
+
+TEST_PROVIDER = "test-provider"  # where the stand-in "real" agents of the tests would send data
+
+
+@pytest.fixture
+def paid_approved(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Paid calls approved for one test. For stand-in agents whose trials are recorded without a container."""
+    monkeypatch.setenv("AES_PAID_CALLS_APPROVED", "1")
+    get_settings.cache_clear()
+    yield
+    monkeypatch.delenv("AES_PAID_CALLS_APPROVED")
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def real_allowed(paid_approved: None) -> None:
+    """Consent and spend approval for the stand-in "real" agents: tests about something else need both."""
+    with session_scope() as active:
+        grant(active, TEST_PROVIDER, REPOSITORY_CONTENT, "the tests")
 
 
 @pytest.fixture

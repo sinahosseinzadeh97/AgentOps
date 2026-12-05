@@ -23,6 +23,12 @@ It uses Vite, React, TypeScript, Tailwind, and TanStack Query.
 | `features/experiments/` | Experiments page, comparison, attempts, form, typed API client and lifecycle stream |
 | `features/compare/` | Compare page: run picker, rates with intervals, pair-by-pair tests, cost fronts, refusals, exports |
 | `features/optimization/` | Optimization Lab: sessions, limits, candidates with their decisions, sealed held-out results, the ledger |
+| `features/attempts/JudgesTab.tsx` | One attempt's judged checks: each judge's answer, the combined result with who judged, and a person's override |
+| `features/agents/` | The registry: agents and judges with what ran here, their configuration hash and the name of their credential; rubrics |
+| `features/settings/` | The theme, the spend switch, consents to data flows (grant and revoke), credentials by name |
+| `features/audit/` | The audit log: overrides, consents, registered agents |
+| `features/onboarding/` | What a fresh installation still needs, read from what is recorded |
+| `e2e/`, `playwright.config.ts` | Browser tests of the critical flows (`npm run browser`), against `tests/browser_backend.py` |
 | `features/repositories/` | Repositories page, import form, intelligence, typed API client |
 | `features/datasets/` | Datasets page, detail, form, typed API client |
 | `features/builder/` | Builder page, spec detail, typed API client |

@@ -180,6 +180,7 @@ class CheckOut(BaseModel):
     kind: str = Field(description="code or judge.")
     score: float | None
     status: str = Field(description="scored, missing (the verifier recorded none) or not-run (no judge yet).")
+    source: str | None = Field(description="For a judged check: simulated, model or human. Null otherwise.")
     feedback: str | None = Field(description="What the verifier wrote about this check, redacted.")
 
 
@@ -293,14 +294,22 @@ def _feedback(attempt: Attempt) -> dict[str, str]:
 
 def _checks(attempt: Attempt, evaluators: list[str]) -> list[CheckOut]:
     scores, feedback = attempt_scores(attempt), _feedback(attempt)
-    declared = {evaluator["id"] for evaluator in attempt.task_version.evaluators}
+    declared = {evaluator["id"] for evaluator in attempt.task_version.evaluators} - metrics.JUDGES
+    sources = {result.evaluator_id: result.source for result in attempt.results}
     checks = []
     for name in evaluators:
         score = scores.get(name)
         status = "scored" if score is not None else "missing" if name in declared else "not-run"
         kind = "judge" if name in metrics.JUDGES else "code"
         checks.append(
-            CheckOut(evaluator_id=name, kind=kind, score=score, status=status, feedback=feedback.get(name))
+            CheckOut(
+                evaluator_id=name,
+                kind=kind,
+                score=score,
+                status=status,
+                source=sources.get(name),
+                feedback=feedback.get(name),
+            )
         )
     return checks
 

@@ -182,6 +182,10 @@ def start_experiment(session: Session, experiment_id: uuid.UUID) -> Experiment:
     problems = verify_dataset(experiment.dataset_version)
     if problems:
         raise ExperimentError("integrity_failed", "; ".join(problems))
+    from agenteval.consent import clear_agent  # here, not at the top: consent raises this module's error
+
+    for run in experiment.runs:  # before anything is queued: consent to the data flow, approval to spend
+        clear_agent(session, run.agent_config)
     attempts = [attempt for run in experiment.runs for attempt in run.attempts]
     if live_jobs(session) + len(attempts) > MAX_LIVE_JOBS:
         raise ExperimentError("queue_full", f"the queue cannot take {len(attempts)} more jobs right now")

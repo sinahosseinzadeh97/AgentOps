@@ -56,6 +56,7 @@ def test_a_metric_that_needs_a_judge_is_unavailable_and_not_zero(attempt: Attemp
         "value": True,
         "reason": None,
         "missing": [],
+        "judged_by": [],
     }
     merge_ready = _metric(detail["metrics"], "merge-ready")
     assert merge_ready["value"] is None and merge_ready["missing"] == ["code-review"]

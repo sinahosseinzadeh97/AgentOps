@@ -187,6 +187,11 @@ def credential_values(environment: Mapping[str, str]) -> list[Literal]:
     ]
 
 
+def named_like_a_credential(name: str) -> bool:
+    """Whether a variable's name gives it away as a credential. Only then is its value removed from evidence."""
+    return bool(_ENV_NAME.search(name))
+
+
 def grader_tokens(params_text: str) -> list[Literal]:
     """The completion tokens in a task's tests/params.json. A verifier's output quotes its own commands."""
     return [(token, "grader-token") for token in sorted(set(_GRADER_TOKEN.findall(params_text)))]

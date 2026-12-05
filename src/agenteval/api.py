@@ -5,7 +5,9 @@ It answers only under this machine's own names, and refuses a write that a brows
 another site: a page open in the same browser must not be able to drive it.
 
 Experiments and agents are here; repositories, tasks, datasets and the builder are in api_library;
-comparing runs is in api_compare; instruction bundles and the optimization loop are in api_optimization.
+comparing runs is in api_compare; instruction bundles and the optimization loop are in api_optimization;
+judges, rubrics and overrides are in api_judging; the agent registry, consent, the audit log, settings
+and onboarding are in api_registry.
 """
 
 from __future__ import annotations
@@ -31,8 +33,10 @@ from agenteval import __version__
 from agenteval.api_compare import router as compare_router
 from agenteval.api_evidence import router as evidence_router
 from agenteval.api_insights import router as insights_router
+from agenteval.api_judging import router as judging_router
 from agenteval.api_library import router as library_router
 from agenteval.api_optimization import router as optimization_router
+from agenteval.api_registry import router as registry_router
 from agenteval.api_shared import (
     ERROR_RESPONSES,
     EXPERIMENT_TREE,
@@ -73,6 +77,13 @@ ERROR_STATUS = {
     "bundle_refused": 422,
     "invalid_request": 422,
     "invalid_limit": 422,
+    "invalid_override": 422,
+    "agent_refused": 422,
+    "rubric_refused": 422,
+    # A permission nobody gave: consent to a data flow, or approval to spend.
+    "consent_required": 403,
+    "provider_unknown": 403,
+    "spend_not_approved": 403,
 }
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
@@ -358,6 +369,8 @@ def create_app() -> FastAPI:
     application.include_router(insights_router)
     application.include_router(compare_router)
     application.include_router(optimization_router)
+    application.include_router(judging_router)
+    application.include_router(registry_router)
     return application
 
 

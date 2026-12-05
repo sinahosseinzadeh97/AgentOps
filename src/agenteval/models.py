@@ -119,6 +119,9 @@ class AgentConfig(Base):
     needs_network: Mapped[bool] = mapped_column(default=False)
     config_hash: Mapped[str]
     verification: Mapped[str] = mapped_column(default="unverified")
+    provider: Mapped[str | None]  # who the agent sends data to; None for an agent that calls no model
+    credential_env: Mapped[str | None]  # the NAME of the variable holding its credential, never the value
+    registered_by: Mapped[str] = mapped_column(default="system")
     created_at: Mapped[datetime] = _created()
 
 
@@ -192,19 +195,25 @@ class Attempt(Base):
         cascade="all, delete-orphan", order_by="FailureLabel.label"
     )
     evaluations: Mapped[list[PolicyEvaluation]] = relationship(cascade="all, delete-orphan")
+    assessments: Mapped[list[JudgeAssessment]] = relationship(order_by="JudgeAssessment.id", viewonly=True)
+    overrides: Mapped[list[HumanOverride]] = relationship(order_by="HumanOverride.id", viewonly=True)
     events: Mapped[list[AttemptEvent]] = relationship(
         cascade="all, delete-orphan", order_by="AttemptEvent.id"
     )
 
 
 class EvaluatorResult(Base):
-    """One evaluator's score for one attempt. `missing` means the verifier recorded none."""
+    """One evaluator's score for one attempt. `missing` means the verifier recorded none.
+
+    `source` is set for a judged check only: where its score came from (simulated, model or human).
+    """
 
     __tablename__ = "evaluator_result"
     attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"), primary_key=True)
     evaluator_id: Mapped[str] = mapped_column(primary_key=True)
     score: Mapped[float | None]
     status: Mapped[str]
+    source: Mapped[str | None]
 
 
 class Job(Base):
@@ -408,3 +417,96 @@ class LedgerEntry(Base):
     unrecorded: Mapped[int | None]
     note: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = _created()
+
+
+class Rubric(Base):
+    """What a judge is asked for one check, at one content. Rows never change (database trigger)."""
+
+    __tablename__ = "rubric"
+    id: Mapped[uuid.UUID] = _pk()
+    check_id: Mapped[str]
+    version: Mapped[int]
+    content: Mapped[dict[str, Any]]
+    content_hash: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+
+
+class JudgeAssessment(Base):
+    """One judge's answer about one check of one attempt, or why there is none. Append-only."""
+
+    __tablename__ = "judge_assessment"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"))
+    check_id: Mapped[str]
+    rubric_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubric.id"))
+    judge: Mapped[str]
+    judge_kind: Mapped[str]
+    judge_config_hash: Mapped[str]
+    status: Mapped[str]
+    score: Mapped[float | None]
+    reason_code: Mapped[str | None]
+    reason: Mapped[str | None]
+    output: Mapped[dict[str, Any] | None]
+    request_sha256: Mapped[str | None]
+    request_bytes: Mapped[int | None]
+    requested_by: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+    rubric: Mapped[Rubric] = relationship()
+
+
+class HumanOverride(Base):
+    """A person's ruling on one check of one attempt. Append-only; the newest one decides."""
+
+    __tablename__ = "human_override"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"))
+    check_id: Mapped[str]
+    score: Mapped[float]
+    reason: Mapped[str]
+    actor: Mapped[str]
+    replaced: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = _created()
+
+
+class JudgeDryRun(Base):
+    """A judge request that was built and measured, and not sent. Append-only."""
+
+    __tablename__ = "judge_dry_run"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("attempt.id"))
+    check_id: Mapped[str]
+    rubric_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubric.id"))
+    judge: Mapped[str]
+    status: Mapped[str]
+    reason: Mapped[str | None]
+    request_sha256: Mapped[str | None]
+    request_bytes: Mapped[int | None]
+    payload_bytes: Mapped[int | None]
+    requested_by: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+
+
+class Consent(Base):
+    """That a person allows one class of data to go to one provider. Revoked once, never deleted."""
+
+    __tablename__ = "consent"
+    id: Mapped[uuid.UUID] = _pk()
+    provider: Mapped[str]
+    data_class: Mapped[str]
+    granted_by: Mapped[str]
+    note: Mapped[str] = mapped_column(default="")
+    granted_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    revoked_by: Mapped[str | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class AuditEntry(Base):
+    """What a person decided. Written by database triggers, never by the service. Append-only."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    actor: Mapped[str]
+    action: Mapped[str]
+    subject: Mapped[str]
+    detail: Mapped[dict[str, Any]]

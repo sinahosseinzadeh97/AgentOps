@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 
 from sqlalchemy import and_, or_, select
@@ -79,6 +79,8 @@ class RunSummary:
     passes: list[PassK]
     cost_usd: stats.Estimate
     duration_seconds: stats.Estimate
+    judged_by: list[str] = field(default_factory=list)  # where this run's judged checks got their scores
+    floor: float | None = None  # met over every attempt: what the rate would be had no undecided one met it
 
 
 @dataclass(frozen=True)
@@ -133,6 +135,9 @@ class Report:
     fronts: list[Front]
     methods: dict[str, str]
     caveats: list[str]
+    # Where the judged checks behind this outcome got their scores, the same for every run: simulated,
+    # model, human. Empty for an outcome no judge is behind.
+    judged_by: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -397,6 +402,8 @@ def _summary(
         passes=passes(outcomes, budget, seed),
         cost_usd=recorded_mean(costs, "cost", seed),
         duration_seconds=recorded_mean(durations, "duration", seed),
+        judged_by=list(counted.judged_by),
+        floor=counted.floor,
     )
 
 
@@ -485,6 +492,32 @@ def _methods(budget: int) -> dict[str, str]:
     }
 
 
+def _judging_caveats(judged_by: Sequence[str]) -> list[str]:
+    caveats = []
+    if "simulated" in judged_by:
+        caveats.append(
+            "The judged checks behind this outcome were scored by a simulated judge: fixed keyword rules, "
+            "not a reading of any change. The numbers show that the judge engine runs. No real judge ruled."
+        )
+    if "human" in judged_by:
+        caveats.append("Some judged checks behind this outcome were set by a person's override.")
+    return caveats
+
+
+def _undecided(summaries: Sequence[RunSummary], metric: str) -> list[str]:
+    """What a rate over decided attempts can hide: an attempt nobody could decide is not in it."""
+    caveats = []
+    for each in summaries:
+        if each.unavailable and each.floor is not None:
+            caveats.append(
+                f"{each.run.label}: {each.unavailable} of {each.attempts} attempts have no decided {metric}. "
+                f"Its rate is over the decided ones only; had none of the others met it, the rate would be "
+                f"{each.floor:.0%}. What makes an attempt undecidable can be the agent's own doing, such as "
+                "evidence no judge can be given."
+            )
+    return caveats
+
+
 def _caveats(runs: Sequence[Run], dataset: DatasetVersion, budget: int) -> list[str]:
     caveats = []
     if any(run.agent_config.kind != "real" for run in runs):
@@ -535,6 +568,17 @@ def compare(
     dataset, budget = experiment.dataset_version, experiment.attempts_per_task
     read = [_read(run, metric) for run in runs]
     summaries = [_summary(run, each, metric, budget, seed) for run, each in zip(runs, read, strict=True)]
+    # A run no judge has scored yet decides nothing on this outcome: it is unavailable in the report.
+    judged = [each.judged_by for each in summaries if each.judged_by] or [[]]
+    if any(sources != judged[0] for sources in judged):
+        named = "; ".join(
+            f"{each.run.label}: {', '.join(each.judged_by) or 'no judge'}" for each in summaries
+        )
+        raise ExperimentError(
+            "different_judges",
+            f"the judged checks behind {metric} were not scored the same way in every run ({named}): a "
+            "result a simulated judge gave is never compared with one a model or a person gave",
+        )
     sides = [Side(run.id, _label(run), each[0]) for run, each in zip(runs, read, strict=True)]
     comparisons = _corrected([pair(a, b, budget, seed) for a, b in combinations(sides, 2)])
     return Report(
@@ -559,5 +603,10 @@ def compare(
         corrections=list(stats.CORRECTIONS),
         fronts=[_front(summaries, against) for against in (COST, DURATION)],
         methods=_methods(budget),
-        caveats=_caveats(runs, dataset, budget),
+        caveats=[
+            *_judging_caveats(judged[0]),
+            *_undecided(summaries, metric),
+            *_caveats(runs, dataset, budget),
+        ],
+        judged_by=judged[0],
     )

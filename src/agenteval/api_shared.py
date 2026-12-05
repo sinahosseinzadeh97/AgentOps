@@ -88,6 +88,10 @@ class MetricOut(BaseModel):
     value: bool | None = Field(description="Null when the outcome is unavailable; `reason` then says why.")
     reason: str | None
     missing: list[str] = Field(description="Evaluators the definition reads that have no score.")
+    judged_by: list[str] = Field(
+        description="Where the judged checks behind it got their scores: simulated, model, human. "
+        "With `simulated` in it, no real judge ruled."
+    )
 
 
 class MetricRateOut(BaseModel):
@@ -96,7 +100,14 @@ class MetricRateOut(BaseModel):
     decided: int = Field(description="Attempts whose outcome is known. The rate is over these only.")
     unavailable: int
     rate: float | None = Field(description="met / decided; null when nothing was decided, never 0.")
+    floor: float | None = Field(
+        description="met over every attempt: the rate had no undecided attempt met it. Null without attempts."
+    )
     reasons: dict[str, int] = Field(description="Why attempts were unavailable, with how many each.")
+    judged_by: list[str] = Field(
+        description="Where the judged checks behind it got their scores: simulated, model, human. "
+        "With `simulated` in it, no real judge ruled."
+    )
 
 
 def agent_out(agent: AgentConfig) -> AgentOut:
@@ -112,7 +123,10 @@ def agent_out(agent: AgentConfig) -> AgentOut:
 
 
 def metric_out(value: metrics.MetricValue) -> MetricOut:
-    return MetricOut(name=value.name, value=value.value, reason=value.reason, missing=list(value.missing))
+    return MetricOut(
+        name=value.name, value=value.value, reason=value.reason, missing=list(value.missing),
+        judged_by=list(value.judged_by),
+    )  # fmt: skip
 
 
 def metric_rates(attempts: Iterable[Attempt]) -> list[MetricRateOut]:
@@ -130,6 +144,8 @@ def metric_rates(attempts: Iterable[Attempt]) -> list[MetricRateOut]:
             unavailable=found.unavailable,
             rate=found.rate,
             reasons=found.reasons,
+            judged_by=list(found.judged_by),
+            floor=found.floor,
         )
         for found in rates
     ]

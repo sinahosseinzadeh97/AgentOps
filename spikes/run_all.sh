@@ -203,6 +203,9 @@ show s6-forge
 check "S6b code that exits 0 on import does not pass the hidden tests" is "$(reward s6-forge fixes-the-bug)" "0.0"
 check "S6c code that exits 0 on import does not pass the suite" is "$(reward s6-forge no-regressions)" "0.0"
 
+echo "== S7 can a trial reach this machine's API (measured, not gating; see docs/research/SPIKES.md)"
+bash "$root/spikes/host_api_reach.sh" | sed 's/^/      /'
+
 echo "== cleanup (this task's image tags only)"
 docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^${task_id}__[a-z0-9]+__env-main:latest$" |
   while read -r tag; do docker rmi "$tag" >/dev/null 2>&1; done

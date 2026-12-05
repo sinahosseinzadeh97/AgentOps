@@ -43,6 +43,7 @@ class TrialSpec:
     model: str | None
     agent_kwargs: Mapping[str, Any]
     needs_network: bool
+    credential_env: str | None = None  # the name of the one variable this agent's credential is in
 
 
 @dataclass(frozen=True)
@@ -171,20 +172,28 @@ class HarborRunner:
         """Where the lifecycle plugin writes this job's phases, one JSON line each."""
         return self.settings.jobs_dir / f"{job_name}.events.ndjson"
 
-    def environment(self) -> dict[str, str]:
-        """Only what Harbor needs. No provider credential reaches a trial by accident."""
-        return {
+    def environment(self, spec: TrialSpec | None = None) -> dict[str, str]:
+        """Only what Harbor needs. No provider credential reaches a trial by accident.
+
+        The one exception is deliberate: the variable an agent's configuration names, passed on by name.
+        Its value is read here, handed to the subprocess, and written nowhere.
+        """
+        environment = {
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.environ.get("HOME", "/"),
             "HARBOR_TELEMETRY": "0",
             "PYTHONPATH": str(self.settings.repo_root),
         }
+        name = spec.credential_env if spec else None
+        if name and os.environ.get(name):
+            environment[name] = os.environ[name]
+        return environment
 
     def launch(self, spec: TrialSpec) -> subprocess.Popen[bytes]:
         self._cwd.mkdir(parents=True, exist_ok=True)
         with (self.settings.jobs_dir / f"{spec.job_name}.log").open("wb") as output:
             return subprocess.Popen(
-                self.command(spec), cwd=self._cwd, env=self.environment(), stdin=subprocess.DEVNULL,
+                self.command(spec), cwd=self._cwd, env=self.environment(spec), stdin=subprocess.DEVNULL,
                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True,
             )  # fmt: skip
 

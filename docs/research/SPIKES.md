@@ -17,6 +17,7 @@ a project-local environment. Python 3.12.12.
 | S4 | Can a zero-cost agent stand in for a real one in the pipeline? | Yes: the fixture agent applies a patch, the verifier scores it, and its trajectory is valid ATIF labelled `simulated`. |
 | S5 | Does cancelling leave anything behind? | No: after SIGTERM Harbor exits and no container or network of the trial remains. |
 | S6 | Can a non-root agent fake a pass without fixing the bug? | Not with planted score files, a background writer or a fake `python3`. Exit-0 forgery **did** work until the test commands were hardened. |
+| S7 | Can a trial reach this machine's API, which has no login and serves verifier output? (measured 2026-12-05, `spikes/host_api_reach.sh`) | **On an open network, yes**: `host.docker.internal` (192.168.65.254) answered `GET /health` once the request carried `Host: 127.0.0.1:<port>`. Under Harbor's `no-network` policy and under an `allowlist` of two model hosts: no, on all three targets tried (the two Docker names and the default gateway). |
 
 ## Findings that changed the design
 
@@ -37,6 +38,14 @@ a project-local environment. Python 3.12.12.
    always scoped by this project's names, never a global prune.
 5. **Token and cost fields are empty** for `oracle`, `nop` and the fixture
    agent. "Unavailable" is a real state the metrics must carry, not zero.
+
+**S7 changed the worker.** Until 2026-12-05 the worker set no network mode for an agent that needs
+the network, and recorded `harbor-policy` all the same: the tasks declare none, and nothing was passed.
+A real agent would have run on an open network and could have read and written the API. The worker now
+gives Harbor a copy of the task whose agent phase is `no-network` (ADR 0014), and
+`tests/test_e2e_judges.py` runs the same probe through the worker's own command: blocked, and the
+verifier still grades. Measured with the fixture agent. That Harbor then allows a real agent's
+inference host is not verified.
 
 ## Not verified
 

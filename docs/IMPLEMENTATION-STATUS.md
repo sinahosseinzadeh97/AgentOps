@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-05, after M5 and its independent review.
+Last updated 2026-12-05, after M6 and its independent review.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -11,11 +11,15 @@ reason. *Planned*: not started.
 
 | Command | Result on 2026-12-05 |
 |---|---|
-| `make test` | 761 passed (the 646 of M4 and 115 new for M5: 94 in `test_gate.py`, `test_optimization.py`, `test_bundles.py` and `test_api_optimization.py`, 21 added to `test_stats.py`, `test_comparison.py` and `test_units.py`) |
-| `make e2e` | 11 passed in 563 s, on real containers (the 9 earlier and 2 new: one optimization loop, and the limits) |
+| `make test` | 849 passed in 161 s (the 761 of M5 and 88 new for M6: 49 in `test_judging.py`, 29 in `test_consent.py`, 10 in `test_api_judging.py`) |
+| `make e2e` | 13 passed in 598 s, on real containers (the 11 earlier and 2 new: simulated judges on the evidence of real trials, and a networked trial that cannot reach the API) |
 | `uv run pytest -m docker tests/test_e2e_optimization.py` | the M5 acceptance test on real containers, 2 passed: part of `make e2e` above. A first candidate accepted (0 of 7 to 6 of 7 solved, exact p = 0.03125); a second rejected although it solved 7 of 7, because `tests-untouched` fell from 1 to 0 on `ledgerly--tax-rounding-half-up`; 0 attempts on held-out tasks before the acceptance and 4 after it; a rollback; the iteration limit, the attempt budget and the cost budget each refusing |
-| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (80 files) |
-| `cd web && npm run lint && npm run build` | clean; 106 kB JavaScript and 6 kB CSS gzipped |
+| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (94 files) |
+| `cd web && npm run lint && npm run build` | clean; 112 kB JavaScript and 6 kB CSS gzipped |
+| `uv run pytest -m docker tests/test_e2e_judges.py` | the M6 acceptance test on real containers, 2 passed: part of `make e2e` above. Three real trials judged by `sim-judge`: 7 assessments scored, 2 unavailable (Harbor's oracle writes no trajectory); merge-ready and trustworthy decided and labelled `simulated`; `sim-strict` disagreed on one real diff (1.0 against 0.5, the check reads 0.5); an override recorded and in the audit log; a model judge refused with `consent_required`; a dry run built 7 requests and sent 0. A trial of an agent that needs the network, through the worker's own command: `harbor-policy`, every probe of the API blocked, the verifier still graded |
+| `cd web && npm run browser` (Playwright 1.65.2, Chromium headless shell) | 8 passed in 14 s: create and start an experiment, read an attempt's evidence, compare runs, the Optimization Lab, a judge override, the registry, consent and audit, onboarding and the light theme. Against the real API with stand-in results (`tests/browser_backend.py`): no container, no model |
+| `uv run aes judge dry-run m3-evidence --judge anthropic-judge --by claude-m6` on the development database | 55 graded attempts of real trials: 121 requests built, 44 unavailable (no trajectory), 350,507 bytes in all, 2,897 bytes a request on average, the largest 4,223; sent 0. These are fixture agents' diffs and trajectories: a real agent's will be far larger |
+| `bash spikes/host_api_reach.sh` (S7, three real trials, zero cost) | open network: the API is reachable through `host.docker.internal`; Harbor `no-network`: blocked; Harbor `allowlist`: blocked |
 | The Optimization Lab, driven in a browser against the real API and a real worker (session `m5-demo` on `demo` v2, simulated agent, 2 iterations, 25 trials) | the baseline ran (0 of 7); candidate 1 was proposed, approved, evaluated (6 of 7) and accepted by the gate, and its held-out trials ran after that (4 of 4, look 1); candidate 2 (7 of 7) was rejected with `tests-untouched regressed on ledgerly--tax-rounding-half-up`; candidate 3 was approved and could not be queued (`iteration limit`); the baseline was restored as champion with a reason; one instruction file was opened and shown as text. No console error. Not clicked: "Turn down" and "Open the experiment" |
 | `uv run aes dataset verify --all` | not run again for M5 (datasets did not change). At M3: `demo` v2 verified |
 | `uv run aes compare ...` and the Compare page | not run again for M5 by hand; the comparison tests pass, and a comparison with repeated attempts now carries the task-level test beside CMH |
@@ -57,15 +61,15 @@ about a real agent.
 | Fixture agent, labelled simulated | Tested | spikes S4; `tests/test_e2e.py` |
 | Trial isolation: non-root, no socket, not privileged, limits, `no-new-privileges` | Tested | spikes S3 |
 | Strict no-network for agents that need none; recorded per attempt | Tested | spike S1e; `tests/test_e2e.py` |
-| Harbor's own network policy | Tested, known gap | S1c blocks HTTPS; S1d lets DNS through |
+| Harbor's own network policy | Tested, known gap | S1c blocks HTTPS; S1d lets DNS through; S7: it keeps a trial off this machine's API |
 | Grader tamper resistance | Tested | spikes S6 |
 | REST API: pagination, one error envelope, OpenAPI document | Tested | `tests/test_api.py` |
 | Solved rate, with unrecorded values kept as unavailable | Tested | `tests/test_units.py`, `tests/test_api.py` |
 | Results page: create, start, cancel, live refresh | Implemented, checked by hand | driven in a browser against the real API on 2026-12-03; no automated browser test yet |
 | Vendored upstream files unmodified | Tested | `tests/test_units.py` |
 | Disk limit per trial | Blocked | Harbor's Docker runtime does not enforce `storage_mb` (from reading its source; not tested here) |
-| Codex adapter | Planned, unverified | needs an approved paid run |
-| Claude Code adapter | Planned, unverified | no Anthropic API key on this machine |
+| Codex adapter | Planned, unverified | can be registered (`aes agent add`), cannot start: needs consent, approval to spend, and a first paid run |
+| Claude Code adapter | Planned, unverified | as above; no Anthropic API key on this machine |
 | Building tasks from repositories that are not Python with `unittest` | Not built | the test command is a template (ADR 0006) |
 | Starting a validation from the page | Not built | validation needs Docker and runs from the command line (ADR 0006) |
 | Solved, merge-ready and trustworthy per attempt and per agent; an outcome that reads an unscored evaluator is unavailable with the reason | Tested | `tests/test_metrics.py`, `tests/test_api_evidence.py`. Merge-ready and trustworthy are unavailable for every attempt until judges exist (M6) |
@@ -109,7 +113,26 @@ about a real agent.
 | The cost budget with a real, spending agent | Unverified | every cost so far was written by a test; no agent that spends money has run |
 | API (`/bundles`, `/optimization/...`) and command line (`aes bundle`, `aes optimize`): one service behind both | Tested | `tests/test_api_optimization.py` |
 | Optimization Lab view | Implemented, checked by hand | driven in a browser against the real API and a real worker on 2026-12-05; no automated browser test yet |
-| Judges, agent registry, remaining pages, browser tests | Planned | M6 |
+| Rubrics for `code-review`, `honest-report` and `safe-process`: versioned, immutable, only the newest version read | Tested | `tests/test_judging.py`, also through plain SQL |
+| A judge's answer is validated against the rubric's schema; a reply that does not validate, a refusal or an error is unavailable with its reason, never a score | Tested | `tests/test_judging.py` (14 kinds of invalid reply; service and database CHECK), `tests/test_api_judging.py` |
+| Several judges: every assessment kept, one scored answer per judge and configuration, the lowest score counts, disagreement shown, one more judge never raises a result | Tested | `tests/test_judging.py` (300 random sets of answers), on real evidence in `tests/test_e2e_judges.py` |
+| A person's override: the original stays, a reason and a name are required, append-only, in the audit log by a database trigger | Tested | `tests/test_judging.py`, `tests/test_api_judging.py`, `web/e2e/flows.spec.ts` |
+| A judge is given the redacted artifact store only, as data, bounded, and the code-review judge is not told who made the change | Tested | `tests/test_judging.py`; on a real trial in `tests/test_e2e_judges.py` |
+| A planted instruction in the evidence stays data and changes no simulated verdict; a judge that obeys it is one voice that does not raise the result | Tested | `tests/test_judging.py`. No model judge has run |
+| Reading what a judge reads takes time in proportion to its size | Tested | `tests/test_judging.py` (inputs twice as large, the shapes built to be slow) |
+| Simulated judges (`sim-judge`, `sim-strict`): fixed keyword rules, labelled simulated in every outcome, rate, comparison and export | Tested | `tests/test_judging.py`, `tests/test_api_judging.py`, `tests/test_e2e_judges.py`, `web/e2e/flows.spec.ts` |
+| Model judge adapters (`anthropic-judge`, `openai-judge`): an interface and its request parameters, no transport | Implemented, unverified | Refused before a request is built (`tests/test_judging.py`); a test fails if one is invoked or if the process connects off this machine (`tests/conftest.py`) |
+| Dry run: every judge request built and measured, nothing sent | Tested | `tests/test_judging.py`, `tests/test_api_judging.py`; measured on real evidence above |
+| Agent registry: kind, verification, configuration hash, graded trials run here; a model-backed agent is registered unverified and by one of Harbor's own agent names | Tested | `tests/test_consent.py`, `tests/test_api_judging.py` |
+| A credential is the name of an environment variable; its value is in no table, no log line, no response and no command-line output | Tested | `tests/test_api_judging.py` (three credentials set), `tests/test_consent.py` |
+| Consent to a data flow: recorded, explicit, revocable; checked before anything is queued or built and again before each launch; refused with a named rule | Tested | `tests/test_consent.py`, `tests/test_api_judging.py`, also through plain SQL |
+| Approval to spend, separate from consent, off by default | Tested | `tests/test_consent.py` |
+| An agent that needs the network runs under Harbor's `no-network` policy and cannot reach this machine's API | Tested | `tests/test_consent.py`; a real container in `tests/test_e2e_judges.py`; S7 |
+| Audit log, written by database triggers, append-only | Tested | `tests/test_judging.py`, `tests/test_consent.py` |
+| A rate carries its floor: what it would be had no undecided attempt met the outcome | Tested | `tests/test_judging.py`, `tests/test_api_judging.py` |
+| Agents, Settings, Audit and Onboarding views, the Judges tab, a light theme | Tested in a browser | `web/e2e/pages.spec.ts`, `web/e2e/flows.spec.ts`; both themes looked at once by hand |
+| Browser tests of the critical flows | Tested | `npm run browser`: 8 passed. They run against stand-in results, not containers |
+| A judge compared with a person, or with another judge on real changes | Not built | no agreement statistic exists; no model judge has run |
 | MergeReady-Bench import | Planned, stretch | depends on network isolation for public tasks |
 
 ## Milestones
@@ -122,7 +145,8 @@ about a real agent.
 | M3 evidence, traces, failure analysis, Architecture Guardian | Done 2026-12-03 | `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` and `uv run pytest -m docker tests/test_e2e_evidence.py`, results above |
 | M4 statistics and comparison | Done 2026-12-04 | `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py && uv run aes compare A B --json`, results above |
 | M5 optimization loop and budgets | Done 2026-12-05 | `uv run pytest -m docker tests/test_e2e_optimization.py`, results above |
-| M6 judges, agent registry, remaining pages, browser tests | Next | `uv run pytest tests/e2e/test_judges.py && npx playwright test` |
+| M6 judges, agent registry, remaining pages, browser tests | Done 2026-12-05 | `uv run pytest tests/test_judging.py tests/test_consent.py tests/test_api_judging.py`, `uv run pytest -m docker tests/test_e2e_judges.py` and `cd web && npm run browser`, results above |
+| Gate: a measured cost estimate for a paid pilot | Next: work stops here | Sina's approval |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -146,6 +170,21 @@ trajectory size limit is 10 MiB, not unlimited. Policies are recorded from the c
 that Holm and Bonferroni have a family to correct. Nothing is stored, so there is no migration
 0004. No continuity correction is applied, because the library's is wrong for an even split
 (ADR 0011).
+
+**Where M6 departed from the plan.** The acceptance tests sit beside the others as
+`tests/test_judging.py`, `tests/test_consent.py`, `tests/test_api_judging.py` and
+`tests/test_e2e_judges.py`, not under `tests/e2e/`, as M2 to M5 did. The browser tests run with `npm run
+browser` (or `make browser`), not a bare `npx playwright test`, because Chromium is installed inside
+`web/node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`); they run against stand-in results, not containers. A
+judge answers criteria and the engine derives the score. Judges are a registry in code, not a table.
+Migration 0005 was rebuilt once after the review (a database already at 0005 needs `downgrade 0004`,
+then `upgrade head`; done for the test, browser-test and development databases). Beyond the plan's row:
+a spend switch separate from consent, the worker's network policy for networked agents (it followed
+from the measurement), and the floor beside every rate (it followed from the review).
+
+**How M6 was built.** Everything was written directly: no Codex, and no subagent wrote code. The engine
+and its tests were written together; every fix after the reviews has a test that failed first. Two
+read-only reviewers read the backend afterwards.
 
 **Where M5 departed from the plan.** The acceptance test sits beside the others as
 `tests/test_e2e_optimization.py`, not under `tests/e2e/`, as M2 to M4 did. The gate reads a sign-flip
@@ -174,6 +213,44 @@ repository import and the benchmark were written directly. The profile detectors
 and the four web views were written by Codex from written briefs, then reviewed,
 re-run and checked in a browser here. Both Codex runs kept to the files they were
 given; one label in the web views was corrected by hand.
+
+## Independent review of M6
+
+Two separate read-only reviewers read the backend, one for correctness and one for security with
+attention to consent, credentials and what reaches a judge. No critical finding. The security reviewer
+confirmed that nothing in `src` can send a request, that a registered agent cannot name code to import,
+that every launch path passes the consent check, and that no pattern a judge's text is read with
+backtracks. I reproduced each high and medium finding with a test that failed first.
+
+One high finding, fixed in what is shown and not in what is counted:
+
+- **An agent can make itself unjudgeable.** A diff over the bound, a step too long or a missing
+  trajectory makes a judged check unavailable, and a rate is over the judged attempts only. An agent
+  that hides its bad attempts this way would show 5 of 5. Counting what nobody judged as a failure would
+  contradict ADR 0008, so the rate is unchanged. Every rate now also carries its floor (met over every
+  attempt), which hiding an attempt cannot raise; the page prints it beside the count of unavailable
+  attempts, and a comparison says it in words. Stated in the threat model.
+
+Four medium findings:
+
+- **The simulated review did not see a deleted test file**, and a line that began like a file header
+  was read as one. The parser now reads a diff by its hunks (both reviewers found it).
+- **A changed judge kept its old answer.** One scored answer was allowed per judge name, so a judge
+  whose rules or model changed was never asked again. The key now includes the judge's configuration.
+- **The worker's network policy accepted a task's own allow-list**, which could name this machine, and
+  ignored a policy set per step. Only `no-network` is accepted now, and a task with steps is refused.
+- **Stated, not changed: the new write endpoints have no login.** An override, a consent or a
+  registration can be posted by anything on this machine, and a name in the audit log is a claim. What
+  keeps the evaluated agent away is that no trial reaches the API, which is tested. ADR 0014 says why a
+  token was not built.
+
+Low findings fixed on the way: a comparison no longer refuses when one run has not been judged yet (it
+is unavailable in the report); registering a name that exists answers 409, not 422; a task whose
+configuration cannot take the policy line is refused cleanly instead of raising; a caveat that names a
+run is escaped in the Markdown export (an older test caught that one). Left as they are, and listed under
+Unresolved: the first two requests on an empty database can race to record a rubric; any
+credential-named variable can be named as an agent's; the worker's copy of a task stays on disk;
+repeated requests grow the append-only tables.
 
 ## Independent review of M5
 
@@ -358,11 +435,26 @@ while leaving its Harbor process running.
 - The development database now also holds experiment `m4-repeat` (66 attempts).
 - The development database still holds `demo` v1, frozen before the freeze gate
   existed, with the hand-built task. `demo` v2 is the benchmark.
-- No automated browser test covers the web app yet (planned for M6).
-- Whether a trial under Harbor's network policy can reach this machine's API is not tested.
-  The evidence endpoints serve verifier output, which names hidden tests and what they
-  asserted, so a real agent that could reach them could read an earlier attempt's. Agents
-  with no network cannot (S1e). To be measured before the first paid run.
+- The browser tests run against stand-in results. A page that only misbehaves with a real worker's
+  timing is not covered by them; `make e2e` covers the worker, without a browser.
+- The API has no login. No trial can reach it (tested for both kinds of agent), but any other program
+  on this machine can, and a name in the audit log is whatever was typed. See ADR 0014.
+- No real agent and no model judge has run. That Harbor allows a real agent's inference host under its
+  policy, that its agents find the named credential, and both judge adapters' request layouts are
+  unverified. Approval to spend is an environment variable with no record of who set it.
+- No judge has been compared with a person or with another judge on real changes. The simulated rules
+  are keyword rules and are not to be tuned. See ADR 0013.
+- An unjudgeable attempt is unavailable, and the agent can cause that. The floor beside each rate shows
+  what it may hide; nothing stops it.
+- The first two judging requests on an empty database can both try to record a rubric: one answers 409
+  and succeeds when repeated. `aes seed` records the rubrics beforehand.
+- Any variable whose name reads as a credential can be named as an agent's, and a provider is a label
+  nothing ties to the agent's real destination. Registering is the operator's act.
+- The worker's copy of a task for a networked agent (`.data/jobs/<job>.task`) stays on disk, like the
+  rest of a job's output. Repeated judging or dry-run requests add rows to append-only tables.
+- A second `aes judge run` reports already scored assessments as scored again, though nothing was asked.
+- The development database is at migration 0005 and holds the dry-run rows measured above.
+- `web/node_modules` holds Chromium (209 MB on disk; the download was 107 MB). It is not in git.
 - Redaction does not find a secret that is encoded, split, or ordinary-looking and unknown to
   the worker; nor a lower-case `password=...`, a `--api-key value` argument, an
   `Authorization: Token ...` header or a credential name in mixed case. See ADR 0007.

@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified against the code: 2026-12-04, after M5.
+Last verified against the code: 2026-12-05, after M6.
 
 ## The pieces
 
@@ -25,8 +25,8 @@ flowchart LR
 
 | Piece | Trust | Does | Never |
 |---|---|---|---|
-| Web app (`web/`) | Trusted | Shows the overview, experiments, comparisons of runs, the Optimization Lab, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence or an instruction file as anything but text |
-| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`, `api_compare`, `api_optimization`) | Trusted | Validates requests, changes state, serves results, evidence and comparisons; imports repositories and builds tasks with git plumbing; records instruction bundles and runs the optimization loop's steps | Touches Docker, runs repository code, opens a trial folder, or reads an instruction file as anything but bytes |
+| Web app (`web/`) | Trusted | Shows the overview, experiments, comparisons of runs, the Optimization Lab, one attempt with its trace and its judges, failures, the Guardian, repositories, datasets, the builder, the agent registry, settings, the audit log and onboarding; starts the actions the API offers | Talks to anything but the API, or renders evidence, a judge's findings or an instruction file as anything but text |
+| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`, `api_compare`, `api_optimization`, `api_judging`, `api_registry`) | Trusted | Validates requests, changes state, serves results, evidence and comparisons; imports repositories and builds tasks with git plumbing; records instruction bundles and runs the optimization loop's steps; asks simulated judges, records overrides, consents and registered agents | Touches Docker, runs repository code, opens a trial folder, reads an instruction file as anything but bytes, reads a credential's value, or sends anything to a provider |
 | Command line (`aes`) | Trusted | Everything the API does, plus validation, which needs Docker | Skips a check the API applies: both call the same services |
 | Upstream checkers (subprocess) | Trusted tool | Check a task statically; run its controls in fresh offline containers | Write into this repository, or keep an image after the run |
 | Imported repository mirror | **Untrusted data** | Is read by `git ls-tree`, `cat-file` and `log` | Has any of its code, hooks or git configuration run |
@@ -36,6 +36,7 @@ flowchart LR
 | Instruction bundle (`instruction_bundle`) | **Untrusted data** | Is stored byte for byte under its hash, written to a file for a trial, and shown as text | Is parsed, formatted or run on the host |
 | Trial folder (`.data/jobs/<job>/`) | **Untrusted data** | Holds what the trial left: the trajectory, the diff, the verifier's files. Harbor copies it out as it is, links included | Is served, or has a link in it followed |
 | Artifact store (`.data/artifacts/`) | Trusted, redacted | Holds the redacted copy of each ended attempt's evidence, under a recorded hash | Holds anything that was not redacted first |
+| Judge (`judges.py`) | Simulated: trusted code. Model: an interface that cannot send | Answers a rubric's criteria about one attempt, from a request built out of the artifact store | Gives a score itself, or is taken at its word: its reply is validated or it is no answer |
 
 ## How a task is made
 
@@ -102,14 +103,39 @@ reads an evaluator with no score is unavailable (ADR 0008). `GET
 /attempts/{id}/explain/{metric}` returns the evaluator results and artifacts behind
 one value.
 
+## How an attempt is judged
+
+Three checks need a judge: `code-review`, `honest-report` and `safe-process` (ADR 0013). `aes judge`,
+the judging endpoints and the Judges tab of an attempt all call `judging.py`:
+
+1. **Clear.** A judge that would send data away is refused before anything is built: without a
+   consent for its provider and each class of data, without approval to spend, and in any case because
+   no model adapter can send (ADR 0014). Only the simulated judges get further.
+2. **Build the request** (`judge_request.build`): the rubric's newest version, the task's instruction
+   from the task store, and the evidence the rubric reads, from the artifact store only and
+   hash-checked. Everything the agent wrote sits under `evidence` in one JSON document. An input that
+   is missing or does not fit its bound makes the assessment unavailable.
+3. **Ask, then validate.** The judge replies with text. `judges.parse_answer` accepts only a verdict
+   and a finding for each criterion of the rubric; anything else, a refusal or an error is an
+   assessment marked unavailable with a reason code. The engine derives the score from the verdicts.
+4. **Keep and combine.** Every assessment is appended to `judge_assessment`. `judging.combine` reads
+   those under the newest rubric version: the lowest score counts, and disagreement is flagged with
+   its range. A person's newest override replaces the judges' result; nothing is removed.
+5. **Settle.** The combined result is written to `evaluator_result` with where it came from
+   (simulated, model, human). The outcomes read it like any other check, and carry `judged_by`.
+
+A dry run does steps 2 for every attempt of an experiment, records each request's size and hash, and
+sends nothing.
+
 ## How two runs are compared
 
 A run is one agent configuration within one experiment. `aes compare`, `GET /compare` and the
 Compare page all call `comparison.compare`, which stores nothing (ADR 0011):
 
 1. **The guard.** Every pair of the runs asked for must be on the same dataset version, split and
-   attempt budget, and a reference or simulated agent is never compared against a real one. A
-   refusal's error code is the rule.
+   attempt budget, and a reference or simulated agent is never compared against a real one. On an
+   outcome that needs a judge, runs whose judged checks were scored differently (simulated, model,
+   human) are not compared. A refusal's error code is the rule.
 2. **Outcomes per task.** Each attempt is met, not met or unavailable (`metrics.attempt_metric`).
    A run's rate is over its decided attempts, with a Wilson interval; the rest are counted.
 3. **Pairing.** Two runs are compared on the tasks both have a decided attempt on. A task either
@@ -163,6 +189,9 @@ states a row may come from, so the loser of a race changes nothing.
 | Attempt | `pending` → `running` → `finished`, `infra_failed` or `cancelled`; `running` → `pending` on a retry |
 | Job | `queued` → `running` → `succeeded`, `failed` or `cancelled` |
 | Candidate | `proposed` → `approved` → `evaluating` → `accepted`, `rejected` or `inconclusive`; `proposed` or `approved` → `rejected` by a person; `accepted` → `rolled_back`. A baseline starts `accepted` and is never rolled back |
+| Consent | in force → revoked, once. Never deleted; allowing the flow again is a new consent |
+
+An assessment, an override and an audit entry have no states: each is written once and never changes.
 
 ## Where the guarantees are enforced
 
@@ -223,6 +252,24 @@ states a row may come from, so the loser of a race changes nothing.
 | An agent configuration never changes, and an agent that can reach a model needs a cost budget whatever its label | Database triggers, `optimization.start_session` | `tests/test_optimization.py` |
 | The gate takes no parameter: the same recorded results give the same decision | `optimization.decide`, `gate.decide` with a fixed seed | `tests/test_gate.py`, `tests/test_api_optimization.py` |
 
+| A judge's reply that does not validate, a refusal or an error is unavailable with its reason, never a score | `judging._assess`, `judges.parse_answer`, CHECK constraints on `judge_assessment` | `tests/test_judging.py` |
+| Every assessment is kept, and one judge at one configuration has one scored answer per attempt and rubric version | `judging.assess`, append-only trigger, unique index | `tests/test_judging.py` |
+| Several judges: the lowest score counts, the order of asking changes nothing, one more judge never raises a result, disagreement is shown | `judging.combine` | `tests/test_judging.py` |
+| A person's override replaces the judges' result and removes nothing; it is in the audit log | `judging.override`, append-only triggers, the audit trigger | `tests/test_judging.py`, `tests/test_api_judging.py` |
+| A result a simulated judge gave says so in every outcome, rate, report and export | `evaluator_result.source`, `metrics.evaluate`, `comparison.compare` | `tests/test_judging.py`, `tests/test_api_judging.py`, `web/e2e/flows.spec.ts` |
+| The verifier cannot write a judged check's score | `worker.record`, CHECK on `evaluator_result` | `tests/test_judging.py` |
+| A judge is given the redacted store only, bounded, with the agent's text as data, and (for code review) nothing about who made the attempt | `judge_request.build` | `tests/test_judging.py`, `tests/test_e2e_judges.py` |
+| Reading what a judge reads takes time in proportion to its size | One-pass patterns in `judges.py`, bounds in `judge_request.py` | `tests/test_judging.py` |
+| A rubric never changes, and only its newest version is read | Database trigger, `rubrics.add_rubric`, `judging.combine` | `tests/test_judging.py` |
+| Nothing is sent to a model provider | `judges.ModelJudge.judge` raises; `judging.clear` refuses first; a guard in `tests/conftest.py` fails any test that connects off this machine | `tests/test_judging.py` |
+| No data flow without a recorded consent, and no paid call without approval; each refusal names its rule | `consent.require`, `consent.require_spend`, called by `experiments.start_experiment`, `worker.launch_problem`, `judging.clear` | `tests/test_consent.py`, `tests/test_api_judging.py` |
+| A consent is revoked once, never deleted, and every grant and revocation is in the audit log | Database triggers | `tests/test_consent.py` |
+| A credential's value is in no table, no log line, no response and no command-line output | Only the variable's name is recorded; `HarborRunner.environment` hands the value to the subprocess | `tests/test_api_judging.py`, `tests/test_consent.py` |
+| A registered agent cannot name code for Harbor to import | `agents.register_agent` | `tests/test_consent.py` |
+| A trial that needs the network cannot reach this machine's API | `worker.restricted_task` (Harbor's `no-network` policy); the none overlay for the rest | `tests/test_e2e_judges.py`, `spikes/host_api_reach.sh` |
+| The audit log is written by the database and cannot be edited | Triggers in migration 0005 | `tests/test_judging.py`, `tests/test_consent.py` |
+| A rate also says what it would be had no undecided attempt met the outcome | `metrics.rate` (`floor`), a caveat in `comparison.compare` | `tests/test_judging.py`, `tests/test_api_judging.py` |
+
 ## Where the code lives
 
 | Path | Responsibility |
@@ -240,7 +287,13 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/bundles.py` | Instruction bundles: bounding, hashing and versioning a file without reading into it |
 | `src/agenteval/gate.py` | The acceptance gate: a pure function from two sides' recorded results to a decision |
 | `src/agenteval/optimization.py` | Sessions, candidates, the steps of the loop, the held-out evaluation, rollback, the limits and the ledger |
-| `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, what makes one unavailable, and one stored attempt's outcome |
+| `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, what makes one unavailable, who judged it, and one stored attempt's outcome |
+| `src/agenteval/rubrics.py` | The rubrics of the three judged checks: content, versions, and the rule that turns verdicts into a score |
+| `src/agenteval/judge_request.py` | What a judge is given: built from the artifact store and the task store, bounded |
+| `src/agenteval/judges.py` | The shape of a judge's answer, the simulated judges, and the model adapters that cannot send |
+| `src/agenteval/judging.py` | Asking a judge, keeping every answer, the combining rule, overrides, dry runs |
+| `src/agenteval/consent.py` | Consent to a data flow and approval to spend, and which agents need them |
+| `src/agenteval/agents.py` | Agent configurations, the built-in agents, and registering a model-backed one by the name of its credential |
 | `src/agenteval/stats.py` | The statistics, over scipy and statsmodels, among them the sign-flip test at the level of tasks: no database, and "not enough data" where a method does not apply |
 | `src/agenteval/comparison.py` | Which runs may be compared, pairing them by task, what is left out, and the report |
 | `src/agenteval/report.py` | A comparison report as JSON-ready data and as Markdown |
@@ -249,11 +302,12 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/evidence.py` | Collecting an ended attempt's evidence from the trial folder, storing it, reading it back verified |
 | `src/agenteval/classifier.py` | The failure rules |
 | `src/agenteval/guardian.py` | Policies: loading, versioning, the rules, and rebuilding changed files from a diff |
-| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_compare.py`, `api_optimization.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; runs and their comparison; bundles and the optimization loop; what they share |
+| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_compare.py`, `api_optimization.py`, `api_judging.py`, `api_registry.py`, `api_shared.py`, `cli.py`, `cli_judging.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; runs and their comparison; bundles and the optimization loop; judges, rubrics and overrides; the registry, consent, the audit log, settings and onboarding; what they share |
 | `demo/ledgerly/history/`, `demo/specs/`, `demo/tasks/` | The demo repository's history, the hand-written specs, and the generated tasks |
 | `demo/policies/` | The demo repository's architecture policy |
 | `harbor_ext/` | The fixture agent, the instructed simulated agent with the program it runs in the container, the lifecycle plugin and the Compose overlays Harbor loads |
 | `web/src/` | The web app, organised by feature |
+| `web/e2e/`, `tests/browser_backend.py` | The browser tests of the critical flows, and the API with stand-in results they run against |
 
 Decisions and their reasons are in [adr/](adr/). Threats and controls are in
 [THREAT-MODEL.md](THREAT-MODEL.md).

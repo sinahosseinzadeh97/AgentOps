@@ -28,6 +28,7 @@ Python 3.12 with uv, FastAPI, SQLAlchemy 2, Alembic, Postgres 16 (Compose, port
 make up        # Postgres and migrations
 make test      # unit, database and API tests
 make e2e       # real Harbor trials in Docker
+make browser   # the critical flows in Chromium (Playwright), against stand-in results
 make spikes    # isolation, cancellation and tamper checks
 make api       # control plane on :8000
 make worker    # the only process that talks to Docker

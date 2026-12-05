@@ -6,11 +6,12 @@ import { SummaryTab } from './SummaryTab'
 import { TraceTab } from './TraceTab'
 import { DiffTab } from './DiffTab'
 import { VerifierTab } from './VerifierTab'
+import { JudgesTab } from './JudgesTab'
 import { EmptyDetail, QueryContent } from '../../shared/layout'
 import { useSelection } from '../../shared/navigation'
 import { Button } from '../../shared/ui'
 
-const TABS = ['Summary', 'Trace', 'Diff', 'Verifier']
+const TABS = ['Summary', 'Trace', 'Diff', 'Verifier', 'Judges']
 
 function useAttemptPage(id: string) {
   const [tab, setTab] = useState('Summary')
@@ -56,6 +57,7 @@ function AttemptContent({ id }: { id: string }) {
           {page.tab === 'Trace' && <TraceTab attempt={attempt} query={page.trace} offset={page.offset} onOffset={page.setOffset} />}
           {page.tab === 'Diff' && <DiffTab query={page.diff} />}
           {page.tab === 'Verifier' && <VerifierTab checks={page.checks} output={page.verifier} />}
+          {page.tab === 'Judges' && <JudgesTab attemptId={id} />}
         </article>
       )}
     </QueryContent>

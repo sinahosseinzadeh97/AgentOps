@@ -90,7 +90,7 @@ export function RecentExperiments({ experiments, ...props }: RecentProps) {
       <div className="flex flex-col gap-8">
         {experiments.length === 0 && <p className="text-muted">No experiments yet. Create an experiment in the Experiments view.</p>}
         {experiments.map((experiment) => <RecentExperiment key={experiment.id} experiment={experiment} {...props} />)}
-        <p className="text-muted">Solved, merge-ready and trustworthy follow MergeReady-Bench (arXiv 2612.02506). Merge-ready and trustworthy need judges, which are not run yet, so they are unavailable, not zero.</p>
+        <p className="text-muted">Solved, merge-ready and trustworthy follow MergeReady-Bench (arXiv 2612.02506). Merge-ready and trustworthy need judges: until a judge has scored an attempt they are unavailable, not zero, and a result a simulated judge gave says so.</p>
       </div>
     </Section>
   )

@@ -243,6 +243,7 @@ def to_markdown(report: Report) -> str:
         "- Integrity hash: "
         + (f"`{_plain(dataset.integrity_hash)}`" if dataset.integrity_hash else "not recorded"),
         f"- Attempts per task: {report.attempts_per_task}",
+        *([f"- Judged by: {', '.join(report.judged_by)}"] if report.judged_by else []),
         "",
         *_runs(report, labels),
         *_rates(report, labels),
@@ -265,6 +266,6 @@ def to_markdown(report: Report) -> str:
         "",
         "## What this report does not show",
         "",
-        *[f"- {caveat}" for caveat in report.caveats],
+        *[f"- {_plain(caveat)}" for caveat in report.caveats],  # a caveat can quote a stored name
     ]
     return "\n".join(lines) + "\n"
