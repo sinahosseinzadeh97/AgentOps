@@ -140,6 +140,37 @@ def test_one_attempt_per_task_is_tested_with_mcnemar_and_repeated_attempts_with_
         assert found.minimum_detectable_effect.value == stats.minimum_detectable_effect(per_task).value
 
 
+def test_repeated_attempts_carry_a_task_level_test_beside_cmh_and_each_says_what_it_asks() -> None:
+    a, b = outcomes(40, 3, 0.75, 0.5)
+
+    single = comparison.pair(side("A", a[:, :1]), side("B", b[:, :1]), 1, seed=3)
+    repeated = comparison.pair(side("A", a), side("B", b), 3, seed=3)
+
+    assert single.task_level is None  # with one attempt per task McNemar's test is already about tasks
+    level = repeated.task_level
+    assert level is not None and level.name == "sign-flip"
+    expected = stats.sign_flip(a.mean(axis=1) - b.mean(axis=1), seed=3)
+    assert (level.p_value, level.seed, level.n) == (expected.p_value, 3, 40)
+    assert "on these tasks" in (repeated.test.note or "")  # CMH: these tasks, each attempt a separate try
+    assert "tasks like these" in (level.note or "")  # sign-flip: the tasks are the sample
+    methods = comparison._methods(3)
+    assert "task_level" in methods and "task_level" not in comparison._methods(1)
+    assert "takes the tasks as given" in methods["cmh"] and "sample" in methods["task_level"]
+
+
+def test_copies_of_a_deterministic_attempt_move_cmh_and_not_the_task_level_test() -> None:
+    a = np.array([[True]] * 9 + [[False]] * 3)
+    b = np.array([[False]] * 7 + [[True]] * 5)
+
+    once = comparison.pair(side("A", a), side("B", b), 1, seed=1)
+    copied = comparison.pair(
+        side("A", np.repeat(a, 5, axis=1)), side("B", np.repeat(b, 5, axis=1)), 5, seed=1
+    )
+
+    assert copied.task_level is not None and copied.task_level.p_value == pytest.approx(once.test.p_value)
+    assert (copied.test.p_value or 1.0) < (once.test.p_value or 0.0) / 10
+
+
 def test_a_difference_over_few_tasks_carries_the_warning_about_its_interval() -> None:
     a = [[True]] * 4 + [[False]] * 7
     b = [[False]] * 11
@@ -285,6 +316,21 @@ def test_a_run_is_not_compared_with_itself_and_an_unknown_run_is_not_found(
     assert unknown.value.code == "not_found"
 
 
+def test_one_report_takes_at_most_six_runs(session: Session, bench: DatasetVersion, agents: Agents) -> None:
+    """Seven runs are 21 pairs: a family that large leaves each comparison almost no power after correction."""
+    extra = add_agent(session, name="probe", kind="simulated", harbor_agent="probe", kwargs={})
+    experiment = create_experiment(
+        session, "many", bench.id, [agent.id for agent in (*agents.values(), extra)], 1
+    )
+    runs = [run.id for run in experiment.runs]
+    assert len(runs) == comparison.MAX_RUNS + 1
+
+    with pytest.raises(ExperimentError) as refused:
+        comparison.compare(session, runs)
+    assert refused.value.code == "too_many_runs" and "at most 6" in refused.value.message
+    assert len(comparison.compare(session, runs[: comparison.MAX_RUNS]).runs) == comparison.MAX_RUNS
+
+
 def test_comparable_runs_pass_the_guard(
     session: Session, bench: DatasetVersion, agents: Agents, models: Agents
 ) -> None:
@@ -391,6 +437,34 @@ def test_corrections_cover_every_comparison_of_the_report_whatever_the_data_turn
     assert pairs[(ids[0], ids[1])].test.p_value == pytest.approx(0.125)  # four discordant pairs, all one way
     assert pairs[(ids[0], ids[1])].p_bonferroni == pytest.approx(0.375)  # times three pairs, not two
     assert pairs[(ids[0], ids[1])].p_holm == pytest.approx(0.375)
+
+
+def test_the_task_level_test_is_corrected_over_the_same_family(
+    session: Session, bench: DatasetVersion, agents: Agents
+) -> None:
+    order = sorted(member.task_version.task_key for member in bench.members)
+
+    def verdict(agent: str, task: str, attempt_no: int) -> bool:
+        if agent == "oracle":
+            return True
+        return agent == "nop" and order.index(task) < 2 and attempt_no == 1
+
+    chosen = [agents[name] for name in ("oracle", "fixture-wrong-fix", "nop")]
+    experiment = trials.graded_experiment(session, bench, chosen, "twice", verdict, attempts=2)
+    found = comparison.compare(session, [run_of(experiment, agent.name) for agent in chosen])
+
+    levels = [each.task_level for each in found.comparisons]
+    assert all(level is not None and level.name == "sign-flip" for level in levels)
+    adjusted = stats.adjust([1.0 if level.p_value is None else level.p_value for level in levels])  # type: ignore[union-attr]
+    for index, each in enumerate(found.comparisons):
+        if each.task_level.p_value is None:  # type: ignore[union-attr]
+            assert (each.task_level_p_holm, each.task_level_p_bonferroni) == (None, None)
+        else:
+            assert each.task_level_p_holm == pytest.approx(adjusted["holm"][index])
+            assert each.task_level_p_bonferroni == pytest.approx(adjusted["bonferroni"][index])
+    assert any(each.task_level_p_holm is not None for each in found.comparisons)
+    text = report.to_markdown(found)
+    assert "sign-flip" in text and "Task-level test" in text and "tasks like these" in text
 
 
 def test_an_unrecorded_cost_gives_a_run_no_place_on_the_cost_front(

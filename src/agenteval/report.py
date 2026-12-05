@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from agenteval.comparison import COST, DURATION, Comparison, Front, Report
-from agenteval.stats import Estimate
+from agenteval.stats import Estimate, Significance
 
 _ADAPTER = TypeAdapter(Report)
 _MARKUP = re.compile(r"([\\`*_\[\]#|~])")
@@ -28,6 +28,7 @@ COUNT_NAMES = {
     "only_a": "only A",
     "only_b": "only B",
     "mantel_fleiss": "Mantel-Fleiss criterion",
+    "differing": "tasks that differ",
 }
 Labels = dict[Any, str]  # run id to its label, already written as text
 
@@ -156,9 +157,27 @@ def _rates(report: Report, labels: Labels) -> list[str]:
     return lines + _notes("Note", [e.note for e in estimates])
 
 
+def _test(
+    title: str, test: Significance, corrected: tuple[float | None, float | None], report: Report
+) -> list[str]:
+    """One test of a comparison: its method and counts, its p-value or the reason there is none, its note."""
+    detail = ", ".join(f"{COUNT_NAMES.get(name, name)} {value:g}" for name, value in test.detail.items())
+    lines = [
+        f"- {title}: {test.method}, n = {test.n}" + (f" ({detail})" if detail else ""),
+        f"  - p-value: {_p(test.p_value)}" + (f" ({test.reason})" if test.reason else ""),
+    ]
+    if test.note:
+        lines.append(f"  - {'Underpowered' if test.underpowered else 'What it asks'}: {test.note}")
+    if test.p_value is not None:
+        lines.append(
+            f"  - Corrected over the {report.family} comparison{'' if report.family == 1 else 's'} of this "
+            f"report: Holm {_p(corrected[0])}, Bonferroni {_p(corrected[1])}"
+        )
+    return lines
+
+
 def _comparison(each: Comparison, labels: Labels, report: Report) -> list[str]:
     test, effect, difference = each.test, each.minimum_detectable_effect, each.difference
-    detail = ", ".join(f"{COUNT_NAMES.get(name, name)} {value:g}" for name, value in test.detail.items())
     lines = [
         f"### {labels[each.a]} against {labels[each.b]}",
         "",
@@ -173,17 +192,10 @@ def _comparison(each: Comparison, labels: Labels, report: Report) -> list[str]:
     )
     if difference.note:
         lines.append(f"- Note on the interval: {difference.note}")
-    lines += [
-        f"- Test: {test.method}, n = {test.n}" + (f" ({detail})" if detail else ""),
-        f"- p-value: {_p(test.p_value)}" + (f" ({test.reason})" if test.reason else ""),
-    ]
-    if test.note:
-        lines.append(f"- {'Underpowered' if test.underpowered else 'Note on the test'}: {test.note}")
-    if test.p_value is not None:
-        lines.append(
-            f"- Corrected over the {report.family} comparison{'' if report.family == 1 else 's'} of this report: "
-            f"Holm {_p(each.p_holm)}, Bonferroni {_p(each.p_bonferroni)}"
-        )
+    lines += _test("Test", test, (each.p_holm, each.p_bonferroni), report)
+    if each.task_level is not None:
+        corrected = (each.task_level_p_holm, each.task_level_p_bonferroni)
+        lines += _test("Task-level test", each.task_level, corrected, report)
     lines.append(f"- Minimum detectable effect: {_value(effect, _size)}")
     return [*lines, ""]
 

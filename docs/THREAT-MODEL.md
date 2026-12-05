@@ -1,6 +1,6 @@
 # Threat model
 
-Version 3, after M3. Scope: a single-user, local-first tool on the developer's
+Version 4, after M5. Scope: a single-user, local-first tool on the developer's
 own machine. It is not a hosted or multi-tenant service.
 
 ## What is protected
@@ -11,6 +11,9 @@ own machine. It is not a hosted or multi-tenant service.
 - Provider credentials and spend, including a credential an agent prints into its own evidence.
 - Private repository content.
 - The evidence behind a score: once stored it is redacted, hashed, and served only as stored.
+- The held-out tasks as an estimate: a result on them is worth something only while nothing about
+  the candidate was chosen knowing it. Every look is therefore recorded.
+- A session's limits: how many candidates it may try, how many trials it may queue, what it may spend.
 
 ## Trust zones
 
@@ -23,6 +26,7 @@ own machine. It is not a hosted or multi-tenant service.
 | Trial container during the agent phase | Untrusted | The agent and the repository's code. |
 | Trial folder on the host (`.data/jobs/`) | **Untrusted data** | Whatever the trial left, copied out by Harbor as it is. Read once by the worker, never served. |
 | Artifact store (`.data/artifacts/`) | Trusted, redacted | The only evidence the API serves, each file under a recorded hash. |
+| Instruction bundle (`instruction_bundle`) | **Untrusted data** | Text a person supplies, and later perhaps a model. Stored and shown as text; handed to an agent inside a trial; never parsed or run on the host. |
 | Model providers | External | Receive prompts and whatever the agent sends. |
 
 ## Adversaries
@@ -34,6 +38,12 @@ own machine. It is not a hosted or multi-tenant service.
    command to run or that read as an option.
 5. **What a trial leaves behind**: the agent decides what its trajectory says, what its
    diff contains and what sits in its log folder, and all of it is read on the host.
+
+6. **An instruction file**: text that will be handed to an agent. It can be built to be slow to
+   read, to name a path or a command where a name is expected, or to look like markup.
+7. **The loop's own operator in a hurry**: looking at held-out results until one is good, raising a
+   budget, accepting a higher average that hides a regression. Mistakes more than attacks, and the
+   ones an optimization loop makes easy.
 
 Out of scope: a hostile local user, and kernel or VM escape exploits.
 
@@ -60,7 +70,25 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 | Disk exhaustion | None on the Docker runtime | Not controlled |
 | Privilege escalation inside the container | Non-root agent, `no-new-privileges` | Flags present (S3) |
 | Provider credentials reach a trial | Harbor is launched with a scrubbed environment; credentials are referenced by variable name | Scrubbed environment tested; passing a named credential planned (M6) |
-| Runaway spend | Budget ledger with a hard stop; no paid call without approval | Planned (M5) |
+| Runaway spend in a loop | Every queueing is checked against the session's iteration limit, attempt budget and cost budget, under a lock on the session; the limits cannot be changed afterwards; a session for an agent that can reach a model must have a cost budget (service and database); no paid call without approval | Tested for the mechanism, with costs written by tests and with a simulated agent on real containers. No agent that spends money has run. The cost budget stops between experiments, not within one (ADR 0012) |
+| A trial ends without a recorded cost, or was tried twice and kept only its last try's cost, and a cost budget counts the rest as free | A cost that was not recorded is unavailable: under a cost budget one such trial stops further queueing (`cost_unverifiable`) | Tested, also on real containers. Found in part by the independent review: a retried trial was counted as recorded |
+| An agent reports a negative cost to make room in a budget, or one too large to store so that recording its trial fails | Neither is recorded as a cost | Tested (the second found by the independent review) |
+| An agent that calls a model is labelled simulated and so gets a session without a cost budget, or is relabelled afterwards | A cost budget is required for any agent of kind `real`, with a model or with a network; an agent configuration never changes once recorded | Tested through plain SQL (found by the independent review) |
+| A budget is raised in the middle of a session, or the ledger is edited | The session's limits are fixed by a trigger; the ledger, the champion history and the held-out record refuse UPDATE and DELETE | Tested through plain SQL. Emptying a whole table is not seen by a row trigger: see "What is not claimed" |
+| Trials are spent on a candidate nobody approved | A candidate is evaluated only after a person approved it; the database refuses an experiment for a candidate without an approver | Tested |
+| A candidate that solves more tasks and edits a test, leaves its scope or breaks an architecture rule becomes champion | The gate rejects any regression of a critical check on any development task, whatever the aggregate (ADR 0012) | Tested, and on real containers (`tests-untouched`) |
+| A result that was not recorded hides a regression, or counts against a candidate | Neither: the verdict is inconclusive and the champion stays. A policy that should have been applied and has no result counts as not recorded | Tested (the second half found by the independent review) |
+| The caller picks the seed of the gate's test until a borderline candidate passes | The gate takes no parameter; its seed is fixed and recorded | Tested (found by the independent review) |
+| A candidate is tuned on the held-out tasks: it is run on them before it is accepted, or again and again | Held-out tasks run once, for a candidate the gate accepted: the service refuses anything else, and the database refuses a run with a bundle outside the development split unless it comes with the record of such an evaluation. Each evaluation is numbered, within its session and across all sessions on the dataset version, and a later one says what it is worth | Tested through the service, the API and plain SQL. Not secrecy: see "What is not claimed" |
+| The held-out tasks are listed as development tasks in a new dataset version, and tuned on there | A run with a bundle is refused on a development task that another frozen dataset version holds out | Tested (found by the independent review) |
+| The experiments endpoint is used to run a candidate's file on held-out tasks | It takes neither a bundle nor a split, and names beginning with `opt.` are reserved | Tested |
+| An accepted candidate loses its one held-out evaluation because another candidate's trials are running | One candidate is evaluated at a time: none is queued while another awaits the gate | Tested (found by the independent review) |
+| An instruction file is built to make whatever reads it slow | At most 64 KiB (API, service and a database CHECK); the host only encodes and hashes it; the simulated agent's reader is one pass with no pattern | Tested on inputs twice as large, and on the shapes built to be slow |
+| An instruction file is executed or interpreted on the host | It is stored as text and written to a file as bytes; the one program that reads its directives runs inside the trial container | Tested (the text comes back byte for byte; a file that would leave a marker if expanded leaves none) |
+| A directive names a path or a command where a control's name is expected (`../../etc/passwd`, `alt-fix; id`) | A name is letters, digits, dot, dash and underscore, at most 100 characters, and is looked up as `<name>.patch` in one folder; `git apply` gets an argument vector | Tested |
+| An instruction file shown in the page runs as markup | Rendered as text in a `pre` | By construction; checked in a browser, not by an automated test |
+| An instruction file carries text aimed at a model that proposes the next candidate | No model-backed proposer exists: the interface is registered as unverified and unavailable | Not built |
+| An instruction file, with repository content, is sent to a provider by a real agent | Needs consent to the data flow before the first real run | Planned (M6) |
 | Importing a repository runs its code | A bare mirror with no hooks and no working tree; the host's and the repository's git configuration are switched off; profiling uses `ls-tree`, `cat-file` and `log` only | Tested (a repository whose hooks, filters, pager, fsmonitor and build files all leave a marker when run: no marker) |
 | Importing changes the original repository | Clone with no hard links into a staging folder; the original is only read | Tested (digest of the original before and after) |
 | A repository "address" runs a command or passes as an option (`ext::sh -c ...`, `--upload-pack=...`) | Only a local git folder or `https://github.com/<owner>/<name>` is accepted, before git sees the string; the address follows `--`; transports are limited to `file` and `https` | Tested |
@@ -129,6 +157,19 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 - The Architecture Guardian is a linter over what an attempt changed. It does not stop
   anything from running and does not change a score.
 - A failure label says which rule fired on recorded evidence. It is not a diagnosis.
+- The seal on the held-out tasks is not secrecy. The tasks are files in this repository, an ordinary
+  experiment without a bundle may run them, and a person can read both. The seal covers the loop's own
+  records: it makes a look deliberate, counted and visible. The held-out experiment's own page shows
+  each attempt as it ends; only the session view waits for all of them.
+- The database cannot know that the gate ran. It checks that a candidate's state and its recorded
+  verdict agree and that a held-out evaluation belongs to an accepted candidate. A person who writes
+  every one of those rows by hand gets through, and emptying a whole table is not seen by a row
+  trigger. That person is the local user with database access, who is out of scope; the triggers
+  catch a mistake in the service.
+- The gate tests each candidate at 5%. It does not correct across the candidates of a session, so a
+  long session will accept a candidate that is no better more often than 5% of the time.
+- Reading a session enters ended experiments in its ledger. That is a write behind a GET, which the
+  origin guard does not cover; it is idempotent and writes only what the next action would.
 
 ## What a hosted deployment would need (not built)
 

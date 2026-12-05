@@ -1,6 +1,42 @@
 {
  "components": {
   "schemas": {
+   "Admission": {
+    "description": "Whether trials may be queued now. `code` names the limit that refuses, and is the error's code.",
+    "properties": {
+     "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "required": [
+     "allowed"
+    ],
+    "title": "Admission",
+    "type": "object"
+   },
    "AgentFailures": {
     "properties": {
      "agent": {
@@ -58,6 +94,11 @@
       "title": "Name",
       "type": "string"
      },
+     "takes_instructions": {
+      "description": "Reads an instruction file, so a run of it can carry a bundle.",
+      "title": "Takes Instructions",
+      "type": "boolean"
+     },
      "verification": {
       "title": "Verification",
       "type": "string"
@@ -69,7 +110,8 @@
      "kind",
      "harbor_agent",
      "model",
-     "verification"
+     "verification",
+     "takes_instructions"
     ],
     "title": "AgentOut",
     "type": "object"
@@ -610,6 +652,362 @@
     "title": "AttemptValue",
     "type": "object"
    },
+   "BundleCreate": {
+    "properties": {
+     "content": {
+      "description": "At most 65536 bytes of UTF-8 text.",
+      "maxLength": 65536,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "name": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "content"
+    ],
+    "title": "BundleCreate",
+    "type": "object"
+   },
+   "BundleDetail": {
+    "properties": {
+     "content": {
+      "description": "The instruction file. Untrusted text: show it as text, never as markup.",
+      "title": "Content",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "sha256",
+     "size_bytes",
+     "created_at",
+     "content"
+    ],
+    "title": "BundleDetail",
+    "type": "object"
+   },
+   "BundleOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "sha256",
+     "size_bytes",
+     "created_at"
+    ],
+    "title": "BundleOut",
+    "type": "object"
+   },
+   "BundleRef": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "sha256",
+     "size_bytes"
+    ],
+    "title": "BundleRef",
+    "type": "object"
+   },
+   "ByPerson": {
+    "properties": {
+     "by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+     }
+    },
+    "required": [
+     "by"
+    ],
+    "title": "ByPerson",
+    "type": "object"
+   },
+   "CandidateCreate": {
+    "properties": {
+     "content": {
+      "description": "At most 65536 bytes of UTF-8 text.",
+      "maxLength": 65536,
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+     },
+     "proposed_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Proposed By",
+      "type": "string"
+     },
+     "proposer": {
+      "default": "human",
+      "maxLength": 40,
+      "title": "Proposer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "content",
+     "proposed_by"
+    ],
+    "title": "CandidateCreate",
+    "type": "object"
+   },
+   "CandidateView": {
+    "properties": {
+     "approved_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved At"
+     },
+     "approved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By"
+     },
+     "bundle": {
+      "$ref": "#/components/schemas/BundleRef"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "decision": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DecisionRecord"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "development": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Development"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "holdout": {
+      "$ref": "#/components/schemas/Holdout"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_champion": {
+      "title": "Is Champion",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "parent_seq": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Seq"
+     },
+     "proposed_by": {
+      "title": "Proposed By",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "seq",
+     "source",
+     "state",
+     "note",
+     "proposed_by",
+     "approved_by",
+     "approved_at",
+     "bundle",
+     "is_champion",
+     "parent_seq",
+     "development",
+     "decision",
+     "decided_at",
+     "holdout",
+     "created_at"
+    ],
+    "title": "CandidateView",
+    "type": "object"
+   },
+   "ChampionRow": {
+    "properties": {
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "candidate_seq": {
+      "title": "Candidate Seq",
+      "type": "integer"
+     },
+     "cause": {
+      "title": "Cause",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "candidate_seq",
+     "cause",
+     "actor",
+     "reason",
+     "at"
+    ],
+    "title": "ChampionRow",
+    "type": "object"
+   },
    "CheckOut": {
     "properties": {
      "evaluator_id": {
@@ -784,6 +1182,38 @@
       ],
       "title": "Rate B"
      },
+     "task_level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Significance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "task_level_p_bonferroni": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Level P Bonferroni"
+     },
+     "task_level_p_holm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Level P Holm"
+     },
      "tasks": {
       "title": "Tasks",
       "type": "integer"
@@ -826,6 +1256,29 @@
      "expect"
     ],
     "title": "ControlOut",
+    "type": "object"
+   },
+   "Criterion": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "status",
+     "detail"
+    ],
+    "title": "Criterion",
     "type": "object"
    },
    "DatasetCreate": {
@@ -1077,6 +1530,207 @@
      "task"
     ],
     "title": "DatasetTask",
+    "type": "object"
+   },
+   "DecisionRecord": {
+    "description": "A candidate's stored decision as it is shown: the gate's, a person's refusal, or a baseline's.\n\nOnly `verdict` and `reasons` are always there; the rest is what the gate recorded (gate.Decision).",
+    "properties": {
+     "alpha": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alpha"
+     },
+     "by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By"
+     },
+     "candidate_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Candidate Rate"
+     },
+     "caveats": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Caveats",
+      "type": "array"
+     },
+     "champion_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Champion Rate"
+     },
+     "criteria": {
+      "items": {
+       "$ref": "#/components/schemas/Criterion"
+      },
+      "title": "Criteria",
+      "type": "array"
+     },
+     "difference": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Difference"
+     },
+     "holdout": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HoldoutPlan"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "regressions": {
+      "items": {
+       "$ref": "#/components/schemas/Regression"
+      },
+      "title": "Regressions",
+      "type": "array"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "simulated": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Simulated"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/TaskRow"
+      },
+      "title": "Tasks",
+      "type": "array"
+     },
+     "test": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Significance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unavailable": {
+      "items": {
+       "$ref": "#/components/schemas/Unavailable"
+      },
+      "title": "Unavailable",
+      "type": "array"
+     },
+     "verdict": {
+      "title": "Verdict",
+      "type": "string"
+     }
+    },
+    "required": [
+     "verdict",
+     "reasons"
+    ],
+    "title": "DecisionRecord",
+    "type": "object"
+   },
+   "Development": {
+    "description": "A candidate's solved rate on the development tasks. The rate is over decided attempts.",
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "decided": {
+      "title": "Decided",
+      "type": "integer"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "met": {
+      "title": "Met",
+      "type": "integer"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "experiment_id",
+     "state",
+     "attempts",
+     "met",
+     "decided",
+     "rate"
+    ],
+    "title": "Development",
     "type": "object"
    },
    "ErrorDetail": {
@@ -1431,6 +2085,18 @@
       "title": "Runs",
       "type": "array"
      },
+     "split": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "development or held-out; null when it runs every task.",
+      "title": "Split"
+     },
      "started_at": {
       "anyOf": [
        {
@@ -1455,6 +2121,7 @@
      "dataset_name",
      "dataset_version",
      "attempts_per_task",
+     "split",
      "created_at",
      "started_at",
      "finished_at",
@@ -1503,6 +2170,18 @@
       "title": "Name",
       "type": "string"
      },
+     "split": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "development or held-out; null when it runs every task.",
+      "title": "Split"
+     },
      "started_at": {
       "anyOf": [
        {
@@ -1527,6 +2206,7 @@
      "dataset_name",
      "dataset_version",
      "attempts_per_task",
+     "split",
      "created_at",
      "started_at",
      "finished_at"
@@ -1853,6 +2533,155 @@
     "title": "GuardianRow",
     "type": "object"
    },
+   "Holdout": {
+    "description": "A candidate's held-out evaluation: sealed, not run (with why), running, or available.\n\nNumbers appear only once every trial has ended. `look` is the evaluation's number within the session,\n`dataset_look` its number among all sessions on the dataset version, which is what its worth depends on.",
+    "properties": {
+     "attempts": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attempts"
+     },
+     "dataset_look": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Look"
+     },
+     "decided": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided"
+     },
+     "experiment_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Experiment Id"
+     },
+     "look": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Look"
+     },
+     "met": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Met"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Estimate"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "Holdout",
+    "type": "object"
+   },
+   "HoldoutPlan": {
+    "description": "Whether an accepted candidate's held-out trials were queued, and which limit refused if not.",
+    "properties": {
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "boolean"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "required": [
+     "queued"
+    ],
+    "title": "HoldoutPlan",
+    "type": "object"
+   },
    "InstructionFile": {
     "properties": {
      "bytes": {
@@ -1946,6 +2775,136 @@
      "bytes"
     ],
     "title": "Language",
+    "type": "object"
+   },
+   "LedgerRow": {
+    "properties": {
+     "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+     },
+     "candidate_seq": {
+      "title": "Candidate Seq",
+      "type": "integer"
+     },
+     "cost_usd": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Usd"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "purpose": {
+      "title": "Purpose",
+      "type": "string"
+     },
+     "unrecorded": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unrecorded"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "purpose",
+     "candidate_seq",
+     "experiment_id",
+     "attempts",
+     "cost_usd",
+     "unrecorded",
+     "created_at"
+    ],
+    "title": "LedgerRow",
+    "type": "object"
+   },
+   "Limits": {
+    "properties": {
+     "attempt_budget": {
+      "title": "Attempt Budget",
+      "type": "integer"
+     },
+     "attempts_used": {
+      "title": "Attempts Used",
+      "type": "integer"
+     },
+     "cost_budget_usd": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Budget Usd"
+     },
+     "cost_unrecorded": {
+      "title": "Cost Unrecorded",
+      "type": "integer"
+     },
+     "cost_usd": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Usd"
+     },
+     "iterations_used": {
+      "title": "Iterations Used",
+      "type": "integer"
+     },
+     "max_iterations": {
+      "title": "Max Iterations",
+      "type": "integer"
+     },
+     "next_evaluation": {
+      "$ref": "#/components/schemas/Admission"
+     }
+    },
+    "required": [
+     "max_iterations",
+     "iterations_used",
+     "attempt_budget",
+     "attempts_used",
+     "cost_budget_usd",
+     "cost_usd",
+     "cost_unrecorded",
+     "next_evaluation"
+    ],
+    "title": "Limits",
     "type": "object"
    },
    "MetricOut": {
@@ -2147,6 +3106,37 @@
      "offset"
     ],
     "title": "Page[AgentOut]",
+    "type": "object"
+   },
+   "Page_BundleOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BundleOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[BundleOut]",
     "type": "object"
    },
    "Page_DatasetOut_": {
@@ -2364,6 +3354,37 @@
      "offset"
     ],
     "title": "Page[RunRow]",
+    "type": "object"
+   },
+   "Page_SessionSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SessionSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[SessionSummary]",
     "type": "object"
    },
    "Page_TaskOut_": {
@@ -2621,6 +3642,40 @@
     "title": "ProfileOut",
     "type": "object"
    },
+   "Proposer": {
+    "description": "Where a candidate's file can come from. Only an available proposer may supply one.",
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "verification": {
+      "title": "Verification",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "verification",
+     "available",
+     "description"
+    ],
+    "title": "Proposer",
+    "type": "object"
+   },
    "RateExplanation": {
     "properties": {
      "agent": {
@@ -2664,6 +3719,51 @@
      "attempts"
     ],
     "title": "RateExplanation",
+    "type": "object"
+   },
+   "Refusal": {
+    "properties": {
+     "by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "by",
+     "reason"
+    ],
+    "title": "Refusal",
+    "type": "object"
+   },
+   "Regression": {
+    "properties": {
+     "check": {
+      "title": "Check",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "task": {
+      "title": "Task",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task",
+     "check",
+     "detail"
+    ],
+    "title": "Regression",
     "type": "object"
    },
    "Report": {
@@ -2926,6 +4026,64 @@
     "title": "RepositorySummary",
     "type": "object"
    },
+   "Rollback": {
+    "properties": {
+     "by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     },
+     "to_candidate_id": {
+      "format": "uuid",
+      "title": "To Candidate Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "by",
+     "reason",
+     "to_candidate_id"
+    ],
+    "title": "Rollback",
+    "type": "object"
+   },
+   "RunBundle": {
+    "description": "The instruction bundle a run was given: enough to name the exact text.",
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "sha256"
+    ],
+    "title": "RunBundle",
+    "type": "object"
+   },
    "RunMetrics": {
     "properties": {
      "agent": {
@@ -2978,6 +4136,17 @@
       "title": "Id",
       "type": "string"
      },
+     "instruction_bundle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RunBundle"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The instruction file this run was given, if any."
+     },
      "metrics": {
       "items": {
        "$ref": "#/components/schemas/MetricRateOut"
@@ -3005,6 +4174,7 @@
     "required": [
      "id",
      "agent",
+     "instruction_bundle",
      "attempts",
      "graded",
      "solved",
@@ -3132,6 +4302,18 @@
       "format": "uuid",
       "title": "Run Id",
       "type": "string"
+     },
+     "split": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "development or held-out; null when the run covers every task.",
+      "title": "Split"
      }
     },
     "required": [
@@ -3145,6 +4327,7 @@
      "dataset_name",
      "dataset_version",
      "attempts_per_task",
+     "split",
      "created_at"
     ],
     "title": "RunRow",
@@ -3211,6 +4394,268 @@
     "title": "RunSummary",
     "type": "object"
    },
+   "SessionCreate": {
+    "properties": {
+     "agent_config_id": {
+      "format": "uuid",
+      "title": "Agent Config Id",
+      "type": "string"
+     },
+     "attempt_budget": {
+      "description": "Trials the session may queue in all.",
+      "maximum": 1000000.0,
+      "minimum": 1.0,
+      "title": "Attempt Budget",
+      "type": "integer"
+     },
+     "attempts_per_task": {
+      "default": 1,
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Attempts Per Task",
+      "type": "integer"
+     },
+     "baseline_bundle_id": {
+      "format": "uuid",
+      "title": "Baseline Bundle Id",
+      "type": "string"
+     },
+     "cost_budget_usd": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Required for an agent that calls a model.",
+      "title": "Cost Budget Usd"
+     },
+     "created_by": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Created By",
+      "type": "string"
+     },
+     "dataset_version_id": {
+      "format": "uuid",
+      "title": "Dataset Version Id",
+      "type": "string"
+     },
+     "max_iterations": {
+      "maximum": 1000.0,
+      "minimum": 1.0,
+      "title": "Max Iterations",
+      "type": "integer"
+     },
+     "name": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,59}$",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "agent_config_id",
+     "dataset_version_id",
+     "baseline_bundle_id",
+     "max_iterations",
+     "attempt_budget",
+     "created_by"
+    ],
+    "title": "SessionCreate",
+    "type": "object"
+   },
+   "SessionSummary": {
+    "properties": {
+     "agent_kind": {
+      "title": "Agent Kind",
+      "type": "string"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "candidates": {
+      "title": "Candidates",
+      "type": "integer"
+     },
+     "champion_seq": {
+      "title": "Champion Seq",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "dataset_name": {
+      "title": "Dataset Name",
+      "type": "string"
+     },
+     "dataset_version": {
+      "title": "Dataset Version",
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "simulated": {
+      "description": "True unless the agent calls a model. Never evidence about a real agent.",
+      "title": "Simulated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "agent_name",
+     "agent_kind",
+     "simulated",
+     "dataset_name",
+     "dataset_version",
+     "champion_seq",
+     "candidates",
+     "created_at"
+    ],
+    "title": "SessionSummary",
+    "type": "object"
+   },
+   "SessionView": {
+    "properties": {
+     "agent_kind": {
+      "title": "Agent Kind",
+      "type": "string"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "attempts_per_task": {
+      "title": "Attempts Per Task",
+      "type": "integer"
+     },
+     "candidates": {
+      "items": {
+       "$ref": "#/components/schemas/CandidateView"
+      },
+      "title": "Candidates",
+      "type": "array"
+     },
+     "caveat": {
+      "title": "Caveat",
+      "type": "string"
+     },
+     "champion_history": {
+      "items": {
+       "$ref": "#/components/schemas/ChampionRow"
+      },
+      "title": "Champion History",
+      "type": "array"
+     },
+     "champion_seq": {
+      "title": "Champion Seq",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "title": "Created By",
+      "type": "string"
+     },
+     "dataset_name": {
+      "title": "Dataset Name",
+      "type": "string"
+     },
+     "dataset_version": {
+      "title": "Dataset Version",
+      "type": "integer"
+     },
+     "dataset_version_id": {
+      "format": "uuid",
+      "title": "Dataset Version Id",
+      "type": "string"
+     },
+     "development_tasks": {
+      "title": "Development Tasks",
+      "type": "integer"
+     },
+     "held_out_tasks": {
+      "title": "Held Out Tasks",
+      "type": "integer"
+     },
+     "holdout_looks": {
+      "title": "Holdout Looks",
+      "type": "integer"
+     },
+     "holdout_looks_on_dataset": {
+      "title": "Holdout Looks On Dataset",
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "ledger": {
+      "items": {
+       "$ref": "#/components/schemas/LedgerRow"
+      },
+      "title": "Ledger",
+      "type": "array"
+     },
+     "limits": {
+      "$ref": "#/components/schemas/Limits"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "simulated": {
+      "title": "Simulated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "agent_name",
+     "agent_kind",
+     "simulated",
+     "caveat",
+     "dataset_version_id",
+     "dataset_name",
+     "dataset_version",
+     "development_tasks",
+     "held_out_tasks",
+     "attempts_per_task",
+     "limits",
+     "champion_seq",
+     "candidates",
+     "champion_history",
+     "ledger",
+     "holdout_looks",
+     "holdout_looks_on_dataset",
+     "created_by",
+     "created_at"
+    ],
+    "title": "SessionView",
+    "type": "object"
+   },
    "Significance": {
     "description": "One test of \"these two agents do not differ\". `p_value` is None exactly when `reason` says why.\n\n`note` says what the p-value does not mean. Read it before the number.",
     "properties": {
@@ -3265,6 +4710,17 @@
        }
       ],
       "title": "Reason"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
      },
      "statistic": {
       "anyOf": [
@@ -3738,6 +5194,44 @@
     "title": "TaskOut",
     "type": "object"
    },
+   "TaskRow": {
+    "description": "One task's solved rate under each side. None where an attempt has no outcome.",
+    "properties": {
+     "candidate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Candidate"
+     },
+     "champion": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Champion"
+     },
+     "task": {
+      "title": "Task",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task",
+     "champion",
+     "candidate"
+    ],
+    "title": "TaskRow",
+    "type": "object"
+   },
    "ToolCallOut": {
     "properties": {
      "arguments": {
@@ -3828,6 +5322,29 @@
      "offset"
     ],
     "title": "TraceOut",
+    "type": "object"
+   },
+   "Unavailable": {
+    "properties": {
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "task": {
+      "title": "Task",
+      "type": "string"
+     },
+     "what": {
+      "title": "What",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task",
+     "what",
+     "reason"
+    ],
+    "title": "Unavailable",
     "type": "object"
    },
    "ValidationOut": {
@@ -4531,6 +6048,206 @@
     "summary": "Post Build",
     "tags": [
      "builder"
+    ]
+   }
+  },
+  "/bundles": {
+   "get": {
+    "description": "Recorded instruction bundles, newest first, without their text.",
+    "operationId": "list_bundles_bundles_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_BundleOut_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Bundles",
+    "tags": [
+     "optimization"
+    ]
+   },
+   "post": {
+    "description": "Record an instruction file. Unchanged content keeps its version; changed content is the next one.",
+    "operationId": "post_bundle_bundles_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BundleCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BundleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Bundle",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/bundles/{bundle_id}": {
+   "get": {
+    "operationId": "read_bundle_bundles__bundle_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "bundle_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Bundle Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BundleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Bundle",
+    "tags": [
+     "optimization"
     ]
    }
   },
@@ -5752,6 +7469,686 @@
     "summary": "Health",
     "tags": [
      "status"
+    ]
+   }
+  },
+  "/optimization/candidates/{candidate_id}/approve": {
+   "post": {
+    "description": "A person lets the candidate be evaluated.",
+    "operationId": "post_approve_optimization_candidates__candidate_id__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "candidate_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Candidate Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ByPerson"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Approve",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/candidates/{candidate_id}/decide": {
+   "post": {
+    "description": "Put the candidate to the gate once its development trials have ended. It takes no parameter:\nthe same recorded results always give the same decision.",
+    "operationId": "post_decide_optimization_candidates__candidate_id__decide_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "candidate_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Candidate Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Decide",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/candidates/{candidate_id}/evaluate": {
+   "post": {
+    "description": "Queue the candidate's development trials. Refused, with the limit's code, when a limit is reached.",
+    "operationId": "post_evaluate_optimization_candidates__candidate_id__evaluate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "candidate_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Candidate Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Evaluate",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/candidates/{candidate_id}/reject": {
+   "post": {
+    "description": "A person turns the candidate down before it is evaluated. It stays readable, with the reason.",
+    "operationId": "post_reject_optimization_candidates__candidate_id__reject_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "candidate_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Candidate Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Refusal"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Reject",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/proposers": {
+   "get": {
+    "description": "Where a candidate's file can come from. A model-backed proposer is registered and not available.",
+    "operationId": "list_proposers_optimization_proposers_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Proposer"
+         },
+         "title": "Response List Proposers Optimization Proposers Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Proposers",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/sessions": {
+   "get": {
+    "operationId": "list_sessions_optimization_sessions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SessionSummary_"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "List Sessions",
+    "tags": [
+     "optimization"
+    ]
+   },
+   "post": {
+    "description": "Open a session and queue its baseline's development trials, if they fit its own limits.",
+    "operationId": "post_session_optimization_sessions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Session",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/sessions/{session_id}": {
+   "get": {
+    "description": "A session: its limits and what is used, its candidates in order with each decision, the champion\nhistory, the ledger, and every held-out evaluation with its number. Held-out results appear only for\na candidate the gate accepted, once every one of its held-out trials has ended.",
+    "operationId": "read_session_optimization_sessions__session_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Session Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Read Session",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/sessions/{session_id}/candidates": {
+   "post": {
+    "description": "Put an instruction file forward. Nothing runs until a person approves it and it is evaluated.",
+    "operationId": "post_candidate_optimization_sessions__session_id__candidates_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Session Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CandidateCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Candidate",
+    "tags": [
+     "optimization"
+    ]
+   }
+  },
+  "/optimization/sessions/{session_id}/rollback": {
+   "post": {
+    "description": "Restore an earlier champion. The champions after it become rolled back; the history is kept.",
+    "operationId": "post_rollback_optimization_sessions__session_id__rollback_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Session Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Rollback"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     }
+    },
+    "summary": "Post Rollback",
+    "tags": [
+     "optimization"
     ]
    }
   },

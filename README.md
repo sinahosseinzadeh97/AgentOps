@@ -6,17 +6,21 @@ that measures, compares and improves the reliability of AI coding agents.
 > We do not build another AI coding assistant. We build the infrastructure that
 > measures, controls, compares and improves the reliability of AI coding assistants.
 
-**Status: M4 complete (statistics and the comparison of runs).** Evaluation tasks
+**Status: M5 built (the optimization loop and the budget ledger).** Evaluation tasks
 are generated from small specs and proved on real containers before they can
 enter a frozen dataset. Every attempt that ends leaves its evidence, redacted:
 the trajectory, the diff, the verifier's output, labels saying why it fell short,
 and the result of the repository's architecture rules. Two runs are compared
 task by task, with an interval beside every rate; a comparison that must not be
 made is refused with the rule's name, and a number the data cannot support is
-replaced by the reason. Merge-ready and trustworthy need judges, which do not
-exist yet, so they are shown as unavailable, never as zero. Real agents (Codex,
-Claude Code) are not wired in yet, so every number so far comes from
-deterministic agents and is evidence about none.
+replaced by the reason. An agent's instruction file can be improved in a loop:
+a person supplies and approves a candidate, a deterministic gate accepts it only
+when no critical check regressed and the improvement is supported, held-out
+tasks stay sealed until then, and a session stops at its own limits. Merge-ready
+and trustworthy need judges, which do not exist yet, so they are shown as
+unavailable, never as zero. Real agents (Codex, Claude Code) are not wired in
+yet, so every number so far comes from deterministic agents and is evidence
+about none: the loop itself was proven with a simulated agent.
 [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) says what is
 implemented, tested, blocked and planned. Nothing here reports a result that was
 not produced by a command run in this repository.
@@ -25,8 +29,8 @@ not produced by a command run in this repository.
 
 | Path | What it is |
 |---|---|
-| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments, evidence ingest with redaction, failure rules, architecture policies, statistics and the comparison of runs. |
-| `web/` | The web app: overview, experiments, comparing runs, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
+| `src/agenteval/` | The control plane: API, worker, job queue, task builder, validation, task store, repository import, experiments, evidence ingest with redaction, failure rules, architecture policies, statistics, the comparison of runs, instruction bundles, the acceptance gate and the optimization loop with its ledger. |
+| `web/` | The web app: overview, experiments, comparing runs, the Optimization Lab, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder. Its types are generated from the API's OpenAPI document. |
 | `tests/` | Unit, database and API tests, plus end-to-end tests that run real containers. |
 | `demo/ledgerly/` | A small invoice and ledger package. `build.sh` rebuilds its 17-commit git history with identical commit ids every time. |
 | `demo/specs/` | One small hand-written spec per task: two commits, the hidden tests, and the control changes. |
@@ -75,15 +79,33 @@ uv run aes compare m3-evidence/oracle m3-evidence/nop          # a Markdown repo
 uv run aes compare m3-evidence/oracle m3-evidence/nop --json   # the same report as the API returns it
 ```
 
-The agents available today are Harbor's `oracle` and `nop` and a fixture agent
-that applies a prepared patch. None of them calls a model, and the page labels
-them as reference or simulated.
+To improve an agent's instruction file in a loop (here with the simulated agent,
+which costs nothing; `demo` must be frozen and `make worker` running):
+
+```bash
+uv run aes bundle add baseline.md --name sim                  # record the starting file
+uv run aes optimize start demo-loop --agent sim-instructed --dataset demo --bundle sim \
+    --max-iterations 3 --attempt-budget 60 --by you            # queues the baseline's development trials
+uv run aes optimize propose demo-loop candidate.md --by you   # nothing runs yet
+uv run aes optimize approve demo-loop 1 --by you              # a person approves before a trial is spent
+uv run aes optimize evaluate demo-loop 1                      # refused when a limit is reached
+uv run aes optimize decide demo-loop 1                        # the gate; held-out tasks run only on acceptance
+uv run aes optimize show demo-loop                            # limits, decisions, held-out looks
+```
+
+The simulated agent reads lines of the form `sim: <task id or default> = <control>`
+in its instruction file, inside the trial container, and applies that control
+patch of the task (`alt-fix`, `wrong-fix`, `regression`, ...).
+
+The agents available today are Harbor's `oracle` and `nop`, a fixture agent
+that applies a prepared patch, and that instructed simulated agent. None of them
+calls a model, and the page labels them as reference or simulated.
 
 ## Check it
 
 ```bash
 make test     # unit, database and API tests
-make e2e      # the whole pipeline, the fixture matrix, evidence and redaction, a killed worker and a cancellation, on real containers
+make e2e      # the whole pipeline, the fixture matrix, evidence and redaction, a killed worker, a cancellation and one optimization loop, on real containers
 make spikes   # isolation, cancellation and tamper resistance
 ```
 

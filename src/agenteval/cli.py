@@ -1,4 +1,5 @@
-"""The `aes` command line: migrations, seeding, building tasks, datasets, policies, comparing runs, and the two processes."""
+"""The `aes` command line: migrations, seeding, building tasks, datasets, policies, comparing runs, instruction
+bundles, the optimization loop, and the two processes."""
 
 from __future__ import annotations
 
@@ -8,11 +9,13 @@ import logging
 import signal
 import sys
 import threading
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
-from agenteval import metrics, stats
+from agenteval import bundles, metrics, optimization, stats
 from agenteval.agents import seed_agents
 from agenteval.builder import BuildError, build_benchmark, spec_dirs
 from agenteval.comparison import compare, resolve_run
@@ -20,9 +23,10 @@ from agenteval.config import REPO_ROOT, get_settings
 from agenteval.db import session_scope
 from agenteval.experiments import ExperimentError
 from agenteval.guardian import PolicyError, add_policy, read_policy
-from agenteval.models import DatasetVersion, PolicyVersion, Repository
+from agenteval.models import AgentConfig, DatasetVersion, InstructionBundle, PolicyVersion, Repository
 from agenteval.report import to_json, to_markdown
 from agenteval.repos import RepoError, import_repository, profile_repository
+from agenteval.states import InvalidTransition
 from agenteval.tasks import (
     TaskError,
     create_dataset_version,
@@ -193,6 +197,155 @@ def _compare(references: list[str], metric: str, seed: int, as_json: bool) -> in
     return 0
 
 
+def _bundle_add(path: Path, name: str) -> int:
+    """Record an instruction file. Unchanged content keeps its version; changed content becomes the next one."""
+    with session_scope() as session:
+        bundle = bundles.add_bundle(session, name, bundles.read_file(path))
+        print(f"bundle {bundle.name} v{bundle.version} ({bundle.sha256[:12]}): {bundle.size_bytes} bytes")
+    return 0
+
+
+def _bundle_list() -> int:
+    with session_scope() as session:
+        statement = select(InstructionBundle).order_by(InstructionBundle.name, InstructionBundle.version)
+        for bundle in session.scalars(statement):
+            print(f"{bundle.name}\tv{bundle.version}\t{bundle.sha256[:12]}\t{bundle.size_bytes} bytes")
+    return 0
+
+
+def _newest_bundle(session, name: str) -> InstructionBundle:
+    bundle = session.scalars(
+        select(InstructionBundle)
+        .where(InstructionBundle.name == name)
+        .order_by(InstructionBundle.version.desc())
+        .limit(1)
+    ).first()
+    if bundle is None:
+        raise ExperimentError(
+            "not_found", f"no instruction bundle is named {name!r}: record one with `aes bundle add`"
+        )
+    return bundle
+
+
+def _session_text(view: optimization.SessionView) -> str:
+    """A session for a terminal. A cost nobody recorded is written as unavailable, never as a number."""
+    limits = view.limits
+    kind = "SIMULATED" if view.simulated else "real"
+    lines = [
+        f"session {view.name}: {kind} agent {view.agent_name} on {view.dataset_name} v{view.dataset_version}"
+        + f" ({view.development_tasks} development tasks, {view.held_out_tasks} held-out),"
+        + f" {view.attempts_per_task} attempt(s) per task",
+    ]
+    if view.caveat:
+        lines.append(f"  {view.caveat}")
+    if limits.cost_usd is not None:
+        cost = f"cost: {limits.cost_usd} USD recorded"
+        cost += f", and {limits.cost_unrecorded} trials recorded none" if limits.cost_unrecorded else ""
+    elif limits.cost_unrecorded:
+        cost = f"cost: unavailable ({limits.cost_unrecorded} trials recorded none)"
+    else:
+        cost = "cost: unavailable (no trial has ended)"
+    cost += f" of a budget of {limits.cost_budget_usd} USD" if limits.cost_budget_usd else ", no cost budget"
+    allowed = limits.next_evaluation
+    lines += [
+        f"champion: candidate {view.champion_seq}",
+        f"limits: iterations {limits.iterations_used} of {limits.max_iterations};"
+        + f" trials {limits.attempts_used} of {limits.attempt_budget}; {cost}",
+        "next evaluation: "
+        + ("allowed" if allowed.allowed else f"refused ({allowed.code}): {allowed.reason}"),
+    ]
+    for candidate in view.candidates:
+        bundle = candidate.bundle
+        parts = [f"{candidate.source}, bundle {bundle.name} v{bundle.version} {bundle.sha256[:12]}"]
+        if candidate.approved_by:
+            parts.append(f"approved by {candidate.approved_by}")
+        if candidate.development:
+            found = candidate.development
+            parts.append(f"development: {found.met} of {found.decided} solved ({found.state})")
+        held = candidate.holdout
+        if held.status == "available":
+            where = (
+                ""
+                if held.dataset_look == held.look
+                else f", look {held.dataset_look} on this dataset version"
+            )
+            parts.append(f"held-out: {held.met} of {held.decided} solved (look {held.look}{where})")
+        else:
+            parts.append(
+                f"held-out: {held.status.replace('_', ' ')}" + (f" (look {held.look})" if held.look else "")
+            )
+        lines.append(f"candidate {candidate.seq}: {candidate.state}; " + "; ".join(parts))
+        if candidate.decision and candidate.seq:
+            lines += [f"    - {reason}" for reason in candidate.decision.reasons]
+        if held.note:
+            lines.append(f"    - held-out: {held.note}")
+    lines.append(
+        f"held-out looks: {view.holdout_looks} in this session, {view.holdout_looks_on_dataset} on this dataset version"
+    )
+    return "\n".join(lines)
+
+
+_SESSION_JSON = TypeAdapter(optimization.SessionView)
+
+
+def _show(session, session_id, as_json: bool = False) -> None:
+    view = optimization.view(session, session_id)
+    print(
+        json.dumps(_SESSION_JSON.dump_python(view, mode="json"), indent=2) if as_json else _session_text(view)
+    )
+
+
+def _optimize(args: argparse.Namespace) -> int:
+    """One step of an optimization session, then the session as it now stands."""
+    with session_scope() as session:
+        match args.action:
+            case "start":
+                agent = session.scalars(select(AgentConfig).where(AgentConfig.name == args.agent)).first()
+                if agent is None:
+                    raise ExperimentError("not_found", f"no agent is named {args.agent!r}")
+                try:
+                    cost = None if args.cost_budget is None else Decimal(args.cost_budget)
+                except InvalidOperation:
+                    raise ExperimentError("invalid_limit", f"{args.cost_budget!r} is not an amount") from None
+                owner = optimization.start_session(
+                    session, name=args.session, agent_config_id=agent.id,
+                    dataset_version_id=_latest(session, args.dataset).id,
+                    baseline_bundle_id=_newest_bundle(session, args.bundle).id, attempts_per_task=args.attempts,
+                    max_iterations=args.max_iterations, attempt_budget=args.attempt_budget, cost_budget_usd=cost,
+                    created_by=args.by,
+                )  # fmt: skip
+                _show(session, owner.id)
+                return 0
+            case "show":
+                _show(session, optimization.find_session(session, args.session).id, args.as_json)
+                return 0
+            case "propose":
+                owner = optimization.find_session(session, args.session)
+                optimization.propose(
+                    session,
+                    owner.id,
+                    content=bundles.read_file(args.file),
+                    proposed_by=args.by,
+                    note=args.note,
+                )
+                _show(session, owner.id)
+                return 0
+        candidate = optimization.find_candidate(session, args.session, args.seq)
+        match args.action:
+            case "approve":
+                optimization.approve(session, candidate.id, args.by)
+            case "reject":
+                optimization.reject(session, candidate.id, args.by, args.reason)
+            case "evaluate":
+                optimization.evaluate(session, candidate.id)
+            case "decide":
+                optimization.decide(session, candidate.id)
+            case _:
+                optimization.rollback(session, candidate.session_id, candidate.id, args.by, args.reason)
+        _show(session, candidate.session_id)
+    return 0
+
+
 def _api(port: int) -> int:
     import uvicorn
 
@@ -269,6 +422,52 @@ def main(argv: list[str] | None = None) -> int:
     comparing.add_argument(
         "--json", action="store_true", dest="as_json", help="the report as JSON, not Markdown"
     )
+    bundle = commands.add_parser(
+        "bundle", help="instruction bundles: the instruction file an agent run is given"
+    ).add_subparsers(dest="action", required=True)
+    bundle_add = bundle.add_parser("add", help="record an instruction file as a new version")
+    bundle_add.add_argument("path", type=Path)
+    bundle_add.add_argument("--name", required=True)
+    bundle.add_parser("list", help="recorded bundle versions")
+    optimize = commands.add_parser(
+        "optimize", help="the optimization loop: candidates, the gate, the sealed held-out split, the ledger"
+    ).add_subparsers(dest="action", required=True)
+    opening = optimize.add_parser("start", help="open a session and queue its baseline's development trials")
+    opening.add_argument("session", help="a name for the session")
+    opening.add_argument("--agent", required=True, help="an agent that takes an instruction file")
+    opening.add_argument("--dataset", required=True, help="a dataset name; its latest version is used")
+    opening.add_argument(
+        "--bundle", required=True, help="the baseline bundle's name; its newest version is used"
+    )
+    opening.add_argument("--attempts", type=int, default=1, help="attempts per task")
+    opening.add_argument("--max-iterations", type=int, required=True)
+    opening.add_argument(
+        "--attempt-budget", type=int, required=True, help="trials the session may queue in all"
+    )
+    opening.add_argument("--cost-budget", help="in USD; required for an agent that calls a model")
+    opening.add_argument("--by", required=True, help="who opens the session")
+    showing = optimize.add_parser("show", help="a session: limits, candidates, decisions, held-out looks")
+    showing.add_argument("session")
+    showing.add_argument("--json", action="store_true", dest="as_json", help="as the API returns it")
+    proposing = optimize.add_parser("propose", help="put an instruction file forward as the next candidate")
+    proposing.add_argument("session")
+    proposing.add_argument("file", type=Path)
+    proposing.add_argument("--by", required=True)
+    proposing.add_argument("--note", default="")
+    for action, text in (
+        ("approve", "let a candidate be evaluated: nothing is spent on it before"),
+        ("reject", "turn a candidate down before it is evaluated"),
+        ("evaluate", "queue an approved candidate's development trials, if the limits allow"),
+        ("decide", "put a candidate whose trials have ended to the gate"),
+        ("rollback", "make an earlier champion the champion again"),
+    ):
+        step = optimize.add_parser(action, help=text)
+        step.add_argument("session")
+        step.add_argument("seq", type=int, help="the candidate's number; 0 is the baseline")
+        if action in ("approve", "reject", "rollback"):
+            step.add_argument("--by", required=True)
+        if action in ("reject", "rollback"):
+            step.add_argument("--reason", required=True)
     commands.add_parser("api", help="run the control plane").add_argument("--port", type=int, default=8000)
     commands.add_parser("worker", help="run the worker")
     args = parser.parse_args(argv)
@@ -302,6 +501,12 @@ def main(argv: list[str] | None = None) -> int:
                 return _policy_list()
             case "compare":
                 return _compare(args.runs, args.metric, args.seed, args.as_json)
+            case "bundle" if args.action == "add":
+                return _bundle_add(args.path, args.name)
+            case "bundle":
+                return _bundle_list()
+            case "optimize":
+                return _optimize(args)
             case "api":
                 return _api(args.port)
             case _:
@@ -311,6 +516,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except ExperimentError as refused:  # its code is the rule that refused, so it is printed too
         print(f"error: {refused.code}: {refused.message}", file=sys.stderr)
+        return 2
+    except InvalidTransition as refused:
+        print(f"error: invalid_state: {refused}", file=sys.stderr)
         return 2
 
 

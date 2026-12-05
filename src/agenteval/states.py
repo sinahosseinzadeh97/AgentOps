@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from agenteval.models import Attempt, Base, DatasetVersion, Experiment, Job
+from agenteval.models import Attempt, Base, DatasetVersion, Experiment, Job, OptimizationCandidate
 
 # table -> target state -> states it may be entered from
 ALLOWED: dict[str, dict[str, frozenset[str]]] = {
@@ -39,9 +39,18 @@ ALLOWED: dict[str, dict[str, frozenset[str]]] = {
         "failed": frozenset({"running"}),
         "cancelled": frozenset({"queued", "running"}),
     },
+    # The database refuses any other move as well (migration 0004), and a baseline is never rolled back.
+    "optimization_candidate": {
+        "approved": frozenset({"proposed"}),  # by a person; nothing is spent before this
+        "evaluating": frozenset({"approved"}),  # its development trials are queued
+        "accepted": frozenset({"evaluating"}),  # by the gate
+        "rejected": frozenset({"proposed", "approved", "evaluating"}),  # by a person, or by the gate
+        "inconclusive": frozenset({"evaluating"}),  # the gate could not decide on what was recorded
+        "rolled_back": frozenset({"accepted"}),  # an earlier champion was restored
+    },
 }
 
-Stateful = type[DatasetVersion] | type[Experiment] | type[Attempt] | type[Job]
+Stateful = type[DatasetVersion] | type[Experiment] | type[Attempt] | type[Job] | type[OptimizationCandidate]
 
 
 class InvalidTransition(Exception):

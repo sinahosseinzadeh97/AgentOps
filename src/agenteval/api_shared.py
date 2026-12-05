@@ -12,6 +12,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from agenteval import metrics
+from agenteval.agents import takes_instructions
 from agenteval.db import session_scope
 from agenteval.metrics import attempt_metric
 from agenteval.models import AgentConfig, Attempt, Experiment, Run
@@ -34,6 +35,7 @@ _ATTEMPTS = selectinload(Experiment.runs).selectinload(Run.attempts)
 EXPERIMENT_TREE = (
     selectinload(Experiment.dataset_version),
     selectinload(Experiment.runs).selectinload(Run.agent_config),
+    selectinload(Experiment.runs).selectinload(Run.instruction_bundle),
     _ATTEMPTS.selectinload(Attempt.results),
     _ATTEMPTS.selectinload(Attempt.task_version),
 )
@@ -76,6 +78,9 @@ class AgentOut(BaseModel):
     harbor_agent: str
     model: str | None
     verification: str
+    takes_instructions: bool = Field(
+        description="Reads an instruction file, so a run of it can carry a bundle."
+    )
 
 
 class MetricOut(BaseModel):
@@ -102,6 +107,7 @@ def agent_out(agent: AgentConfig) -> AgentOut:
         harbor_agent=agent.harbor_agent,
         model=agent.model,
         verification=agent.verification,
+        takes_instructions=takes_instructions(agent),
     )
 
 

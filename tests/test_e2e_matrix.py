@@ -17,7 +17,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from conftest import approve
+from conftest import PLAIN_AGENTS, approve
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -59,7 +59,9 @@ def test_every_task_tells_the_reference_alternative_wrong_and_regressing_changes
         approve(session, version)
     dataset = create_dataset_version(session, "matrix", versions)
     freeze_dataset(session, dataset)
-    experiment = create_experiment(session, "matrix", dataset.id, [agent.id for agent in agents.values()], 1)
+    experiment = create_experiment(
+        session, "matrix", dataset.id, [agents[name].id for name in PLAIN_AGENTS], 1
+    )
     start_experiment(session, experiment.id)
     session.commit()
 

@@ -7,6 +7,7 @@ export type Report = Schemas['Report']
 export type RunSummary = Schemas['RunSummary']
 export type Comparison = Schemas['Comparison']
 export type Estimate = Schemas['Estimate']
+export type Significance = Schemas['Significance']
 export type Front = Schemas['Front']
 export type RunRow = Schemas['RunRow']
 

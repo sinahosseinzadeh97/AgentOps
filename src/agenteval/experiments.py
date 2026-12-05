@@ -3,17 +3,32 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from agenteval.models import AgentConfig, Attempt, DatasetVersion, Experiment, Job, Run
+from agenteval.agents import takes_instructions
+from agenteval.models import (
+    AgentConfig,
+    Attempt,
+    DatasetVersion,
+    DatasetVersionTask,
+    Experiment,
+    InstructionBundle,
+    Job,
+    Run,
+    TaskVersion,
+)
 from agenteval.queue import enqueue, live_jobs
 from agenteval.states import transition, transition_where, try_transition
 from agenteval.tasks import verify_dataset
 
 MAX_LIVE_JOBS = 500  # backpressure: starting an experiment is refused beyond this
+DEVELOPMENT, HELD_OUT = "development", "held-out"
+SPLITS = (DEVELOPMENT, HELD_OUT)
+RESERVED_PREFIX = "opt."  # experiments the optimization loop names itself: opt.<session>.c<n>.dev
 
 
 class ExperimentError(ValueError):
@@ -36,20 +51,108 @@ def get_experiment(session: Session, experiment_id: uuid.UUID) -> Experiment:
     return experiment
 
 
+def lay_out(
+    session: Session,
+    name: str,
+    dataset: DatasetVersion,
+    agents: Sequence[AgentConfig],
+    attempts_per_task: int,
+    split: str | None = None,
+    bundle: InstructionBundle | None = None,
+) -> Experiment:
+    """The rows of a draft experiment: a run per agent, an attempt per task of the split and repetition.
+
+    It does not ask whether a bundle may run on this split. `create_experiment` does, and the database
+    does again when the transaction commits (migration 0004).
+    """
+    members = [member for member in dataset.members if split is None or member.split == split]
+    if not members:
+        raise ExperimentError("empty_split", f"{dataset.name} v{dataset.version} has no {split} task")
+    if bundle is not None:
+        for agent in agents:
+            if not takes_instructions(agent):
+                raise ExperimentError(
+                    "agent_takes_no_instructions",
+                    f"{agent.name} reads no instruction file, so a run of it cannot carry a bundle",
+                )
+        if split == DEVELOPMENT:
+            _refuse_held_out_elsewhere(session, dataset, members)
+    if session.scalar(select(Experiment.id).where(Experiment.name == name)):
+        raise ExperimentError("name_taken", f"an experiment named {name!r} already exists")
+    experiment = Experiment(
+        name=name, dataset_version_id=dataset.id, attempts_per_task=attempts_per_task, split=split
+    )
+    for agent in agents:
+        run = Run(agent_config_id=agent.id, instruction_bundle_id=bundle.id if bundle else None)
+        run.attempts = [
+            Attempt(task_version_id=member.task_version_id, attempt_no=number)
+            for member in members
+            for number in range(1, attempts_per_task + 1)
+        ]
+        experiment.runs.append(run)
+    session.add(experiment)
+    session.flush()
+    return experiment
+
+
+def _refuse_held_out_elsewhere(
+    session: Session, dataset: DatasetVersion, members: Sequence[DatasetVersionTask]
+) -> None:
+    """A task that another frozen dataset version holds out is not a development task for a bundle.
+
+    The split is a label on (dataset version, task). Without this, listing the same tasks as development
+    in a new version would open them to every candidate, and no look would be counted.
+    """
+    keys = {member.task_version.task_key for member in members}
+    found = session.execute(
+        select(TaskVersion.task_key, DatasetVersion.name, DatasetVersion.version)
+        .join(DatasetVersionTask, DatasetVersionTask.task_version_id == TaskVersion.id)
+        .join(DatasetVersion, DatasetVersion.id == DatasetVersionTask.dataset_version_id)
+        .where(
+            DatasetVersionTask.split == HELD_OUT,
+            DatasetVersion.state == "frozen",
+            DatasetVersion.id != dataset.id,
+            TaskVersion.task_key.in_(keys),
+        )
+        .order_by(TaskVersion.task_key, DatasetVersion.name, DatasetVersion.version)
+    ).first()
+    if found:
+        task, name, version = found
+        raise ExperimentError(
+            "held_out_elsewhere",
+            f"{task} is a held-out task of {name} v{version}: a run that carries an instruction bundle "
+            "cannot use it as a development task",
+        )
+
+
 def create_experiment(
     session: Session,
     name: str,
     dataset_version_id: uuid.UUID,
     agent_config_ids: list[uuid.UUID],
     attempts_per_task: int,
+    *,
+    split: str | None = None,
+    bundle_id: uuid.UUID | None = None,
 ) -> Experiment:
-    """A draft experiment: every agent runs every task of the frozen dataset `attempts_per_task` times."""
+    """A draft experiment: every agent runs every task of the frozen dataset `attempts_per_task` times.
+
+    `split` keeps it to the tasks of one split. `bundle_id` gives every run that instruction bundle, and
+    then the split must be development: held-out tasks are sealed, and run with a bundle only as the one
+    evaluation of a candidate the gate accepted (optimization.py).
+    """
     dataset = session.get(DatasetVersion, dataset_version_id)
     if dataset is None:
         raise ExperimentError("not_found", f"dataset version {dataset_version_id} does not exist")
     if dataset.state != "frozen":
         raise ExperimentError(
             "dataset_not_frozen", f"{dataset.name} v{dataset.version} is {dataset.state}, not frozen"
+        )
+    if split is not None and split not in SPLITS:
+        raise ExperimentError("unknown_split", f"{split!r} is not one of {', '.join(SPLITS)}")
+    if name.startswith(RESERVED_PREFIX):
+        raise ExperimentError(
+            "name_reserved", f"names starting with {RESERVED_PREFIX!r} belong to the optimization loop"
         )
     wanted = set(agent_config_ids)
     agents = session.scalars(
@@ -59,20 +162,18 @@ def create_experiment(
         raise ExperimentError(
             "unknown_agent", "every agent configuration must exist, and at least one is needed"
         )
-    if session.scalar(select(Experiment.id).where(Experiment.name == name)):
-        raise ExperimentError("name_taken", f"an experiment named {name!r} already exists")
-    experiment = Experiment(name=name, dataset_version_id=dataset.id, attempts_per_task=attempts_per_task)
-    for agent in agents:
-        run = Run(agent_config_id=agent.id)
-        run.attempts = [
-            Attempt(task_version_id=member.task_version_id, attempt_no=number)
-            for member in dataset.members
-            for number in range(1, attempts_per_task + 1)
-        ]
-        experiment.runs.append(run)
-    session.add(experiment)
-    session.flush()
-    return experiment
+    bundle = None
+    if bundle_id is not None:
+        bundle = session.get(InstructionBundle, bundle_id)
+        if bundle is None:
+            raise ExperimentError("not_found", f"instruction bundle {bundle_id} does not exist")
+        if split != DEVELOPMENT:
+            raise ExperimentError(
+                "holdout_sealed",
+                "a run that carries an instruction bundle runs on the development split only: held-out "
+                "tasks run once, for a candidate the gate accepted",
+            )
+    return lay_out(session, name, dataset, agents, attempts_per_task, split, bundle)
 
 
 def start_experiment(session: Session, experiment_id: uuid.UUID) -> Experiment:

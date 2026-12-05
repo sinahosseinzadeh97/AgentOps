@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 import planted
 import pytest
-from conftest import approve
+from conftest import PLAIN_AGENTS, approve
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -86,7 +86,7 @@ def test_every_real_attempt_ends_with_evidence_labels_and_a_policy_result(
     approve(session, layering_task)
     layering_dataset = create_dataset_version(session, "layering", [layering_task])
     freeze_dataset(session, layering_dataset)
-    everyone = [agent.id for agent in (*agents.values(), *extra)]
+    everyone = [agent.id for agent in (*(agents[name] for name in PLAIN_AGENTS), *extra)]
     main = create_experiment(session, "evidence", frozen.id, everyone, 1)
     layering = create_experiment(
         session, "evidence-layering", layering_dataset.id, [_control_agent(session, "layering").id], 1

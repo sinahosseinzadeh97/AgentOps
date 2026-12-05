@@ -29,7 +29,11 @@ from agenteval.tasks import create_dataset_version, freeze_dataset, import_task,
 from agenteval.validation import KINDS, Validation
 
 DEMO_TASK = REPO_ROOT / "demo/tasks/ledgerly--tax-rounding-half-up"
+# The agents that need no instruction file: Harbor's two reference agents and the three patch fixtures.
+PLAIN_AGENTS = ("oracle", "nop", "fixture-alt-fix", "fixture-wrong-fix", "fixture-regression")
 TABLES = (
+    "ledger_entry, holdout_evaluation, champion_change, optimization_candidate, optimization_session, "
+    "instruction_bundle, "
     "attempt_event, policy_violation, policy_evaluation, policy_version, failure_label, artifact, "
     "job, evaluator_result, attempt, run, experiment, agent_config, "
     "dataset_version_task, dataset_version, task_version, task_validation, repo_profile, repository"
@@ -90,6 +94,19 @@ def bench(session: Session) -> DatasetVersion:
     for task in tasks:
         approve(session, task)
     dataset = create_dataset_version(session, "bench", tasks)
+    freeze_dataset(session, dataset)
+    session.commit()
+    return dataset
+
+
+@pytest.fixture
+def benchmark(session: Session) -> DatasetVersion:
+    """All eleven demo tasks in a frozen dataset version: seven development and four held-out."""
+    task_dirs = sorted(path.parent for path in DEMO_TASK.parent.glob("*/task.toml"))
+    tasks = [import_task(session, task_dir, get_settings()) for task_dir in task_dirs]
+    for task in tasks:
+        approve(session, task)
+    dataset = create_dataset_version(session, "benchmark", tasks)
     freeze_dataset(session, dataset)
     session.commit()
     return dataset

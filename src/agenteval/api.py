@@ -5,7 +5,7 @@ It answers only under this machine's own names, and refuses a write that a brows
 another site: a page open in the same browser must not be able to drive it.
 
 Experiments and agents are here; repositories, tasks, datasets and the builder are in api_library;
-comparing runs is in api_compare.
+comparing runs is in api_compare; instruction bundles and the optimization loop are in api_optimization.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from agenteval.api_compare import router as compare_router
 from agenteval.api_evidence import router as evidence_router
 from agenteval.api_insights import router as insights_router
 from agenteval.api_library import router as library_router
+from agenteval.api_optimization import router as optimization_router
 from agenteval.api_shared import (
     ERROR_RESPONSES,
     EXPERIMENT_TREE,
@@ -65,7 +66,14 @@ from agenteval.tasks import TaskError
 log = logging.getLogger("agenteval.api")
 
 
-ERROR_STATUS = {"not_found": 404, "queue_full": 429}
+# Bad input is 422 and a missing thing 404; every other refusal clashes with what exists and is 409.
+ERROR_STATUS = {
+    "not_found": 404,
+    "queue_full": 429,
+    "bundle_refused": 422,
+    "invalid_request": 422,
+    "invalid_limit": 422,
+}
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
@@ -152,9 +160,21 @@ class AttemptOut(BaseModel):
     finished_at: datetime | None
 
 
+class RunBundle(BaseModel):
+    """The instruction bundle a run was given: enough to name the exact text."""
+
+    id: uuid.UUID
+    name: str
+    version: int
+    sha256: str
+
+
 class RunOut(BaseModel):
     id: uuid.UUID
     agent: AgentOut
+    instruction_bundle: RunBundle | None = Field(
+        description="The instruction file this run was given, if any."
+    )
     attempts: list[AttemptOut]
     graded: int
     solved: int
@@ -169,6 +189,7 @@ class ExperimentSummary(BaseModel):
     dataset_name: str
     dataset_version: int
     attempts_per_task: int
+    split: str | None = Field(description="development or held-out; null when it runs every task.")
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -204,8 +225,11 @@ def _run_out(run: Run) -> RunOut:
     ]
     graded = [a for a in attempts if a.solved is not None]
     won = sum(1 for a in graded if a.solved)
+    bundle = run.instruction_bundle
     return RunOut(
-        id=run.id, agent=agent_out(run.agent_config), attempts=attempts, graded=len(graded), solved=won,
+        id=run.id, agent=agent_out(run.agent_config),
+        instruction_bundle=RunBundle.model_validate(bundle, from_attributes=True) if bundle else None,
+        attempts=attempts, graded=len(graded), solved=won,
         solved_rate=won / len(graded) if graded else None, metrics=metric_rates(run.attempts),
     )  # fmt: skip
 
@@ -214,7 +238,8 @@ def _summary_fields(experiment: Experiment) -> dict[str, Any]:
     return {
         "id": experiment.id, "name": experiment.name, "state": experiment.state,
         "dataset_name": experiment.dataset_version.name, "dataset_version": experiment.dataset_version.version,
-        "attempts_per_task": experiment.attempts_per_task, "created_at": experiment.created_at,
+        "attempts_per_task": experiment.attempts_per_task, "split": experiment.split,
+        "created_at": experiment.created_at,
         "started_at": experiment.started_at, "finished_at": experiment.finished_at,
     }  # fmt: skip
 
@@ -332,6 +357,7 @@ def create_app() -> FastAPI:
     application.include_router(evidence_router)
     application.include_router(insights_router)
     application.include_router(compare_router)
+    application.include_router(optimization_router)
     return application
 
 

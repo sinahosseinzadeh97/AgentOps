@@ -7,6 +7,7 @@ have no variance. Every outcome below is synthetic, drawn with a fixed seed, and
 import itertools
 import math
 import time
+from collections.abc import Callable, Iterator
 
 import numpy as np
 import pytest
@@ -14,7 +15,7 @@ from scipy import stats as sp
 from statsmodels.stats.contingency_tables import StratifiedTable
 from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.proportion import proportion_confint
-from synthetic import differences, outcomes, tables
+from synthetic import Outcomes, differences, outcomes, tables
 
 from agenteval import stats
 
@@ -139,22 +140,28 @@ def test_mcnemar_rejects_a_true_null_no_more_often_than_it_claims() -> None:
 # --- Cochran-Mantel-Haenszel ------------------------------------------------------------------------
 
 
-def _cmh_rejections(spread: float, runs: int = 300) -> float:
-    """How often CMH finds p < 0.05 for two agents with no difference on average over tasks.
+def _no_difference_on_average(spread: float, runs: int) -> Iterator[Outcomes]:
+    """Samples of two agents with no difference on average over tasks: 20 tasks, 10 attempts each.
 
     On each task A's chance is the task's own plus a shift and B's is the task's own minus it. With a spread
     of zero the two have the same chance on every task; otherwise each is better on some tasks.
     """
     rng = np.random.default_rng(2)
-    p_values = []
     for _ in range(runs):
         base, shift = rng.uniform(0.3, 0.7, size=(20, 1)), rng.normal(0, spread, size=(20, 1))
-        a, b = rng.random((20, 10)) < base + shift, rng.random((20, 10)) < base - shift
-        found = stats.cmh(tables(a, b))
-        if found.p_value is not None:
-            p_values.append(found.p_value)
+        yield rng.random((20, 10)) < base + shift, rng.random((20, 10)) < base - shift
+
+
+def _rejections(test: Callable[[Outcomes], stats.Significance], spread: float, runs: int = 300) -> float:
+    """How often `test` finds p < 0.05 for two agents with no difference on average over tasks."""
+    found = [test(sample) for sample in _no_difference_on_average(spread, runs)]
+    p_values = [each.p_value for each in found if each.p_value is not None]
     assert len(p_values) > runs - 10
     return float(np.mean(np.array(p_values) < stats.ALPHA))
+
+
+def _cmh_rejections(spread: float) -> float:
+    return _rejections(lambda sample: stats.cmh(tables(*sample)), spread)
 
 
 def test_cmh_keeps_its_level_when_the_agents_have_the_same_chance_on_every_task() -> None:
@@ -247,6 +254,118 @@ def test_cmh_answers_once_the_mantel_fleiss_criterion_is_met() -> None:
     assert found.p_value is not None and found.p_value < 0.01
     with pytest.raises(ValueError):
         stats.cmh([(2, -1, 0, 2), (1, 1, 1, 1)])
+
+
+# --- the sign-flip permutation test, at the level of tasks -------------------------------------------
+
+
+def _every_sign(values: np.ndarray) -> float:
+    """The exact two-sided p-value, by going through every way of giving the differences a sign."""
+    observed = abs(values.sum())
+    sums = [abs(np.dot(signs, values)) for signs in itertools.product((1, -1), repeat=len(values))]
+    return float(np.mean([total >= observed - 1e-12 for total in sums]))
+
+
+def test_the_sign_flip_test_is_exact_on_few_tasks_and_matches_going_through_every_sign() -> None:
+    values = np.array([0.5, -0.25, 1.0, 0.25, 0.0, 0.0, -1.0, 0.75, 0.5])
+    found = stats.sign_flip(values)
+
+    assert found.name == "sign-flip" and "exact" in found.method
+    assert found.p_value == pytest.approx(_every_sign(values))
+    assert found.statistic == pytest.approx(values.mean())
+    # Two tasks show no difference: they stay in n and change nothing. Nothing was drawn, so there is no seed.
+    assert (found.n, found.detail, found.seed) == (9, {"differing": 7, "assignments": 2**7}, None)
+    assert stats.sign_flip(-values).p_value == pytest.approx(found.p_value)  # whichever run is named first
+    assert "tasks like these" in (found.note or "") and "attempt" in (found.note or "")
+
+
+def test_with_one_attempt_per_task_the_sign_flip_test_is_mcnemars_exact_test() -> None:
+    a, b = outcomes(12, 1, 0.8, 0.4, seed=3)
+    first, second = a[:, 0], b[:, 0]
+    only_a, only_b = int((first & ~second).sum()), int((~first & second).sum())
+    assert only_a + only_b >= 4
+
+    found = stats.sign_flip(first.astype(float) - second.astype(float))
+
+    assert found.p_value == pytest.approx(sp.binomtest(only_a, only_a + only_b, 0.5).pvalue)
+    assert found.p_value == pytest.approx(stats.mcnemar(first.tolist(), second.tolist()).p_value)
+
+
+def test_on_many_tasks_the_sign_flip_test_draws_with_a_seed_it_records() -> None:
+    values = np.concatenate(
+        [np.ones(24), -np.ones(12), np.zeros(10)]
+    )  # 36 differing tasks: 2**36 assignments
+
+    found = stats.sign_flip(values, seed=7)
+
+    assert "Monte Carlo" in found.method and "seed 7" in found.method
+    assert (found.n, found.seed, found.detail) == (46, 7, {"differing": 36, "resamples": stats.RESAMPLES})
+    assert found.p_value == stats.sign_flip(values, seed=7).p_value  # the same seed, the same answer
+    assert found.p_value != stats.sign_flip(values, seed=8).p_value
+    # Differences of one size make the exact answer the binomial one, which the draws must come close to.
+    assert found.p_value == pytest.approx(sp.binomtest(24, 36, 0.5).pvalue, abs=0.01)
+
+
+def test_the_sign_flip_test_says_not_enough_data_instead_of_a_p_value() -> None:
+    none, one, same = stats.sign_flip([]), stats.sign_flip([0.5]), stats.sign_flip([0.0, 0.0, 0.0])
+
+    for found, words in ((none, "no task"), (one, "one task"), (same, "same rate on all 3 tasks")):
+        assert found.p_value is None and found.statistic is None
+        assert (found.reason or "").startswith(stats.NOT_ENOUGH) and words in (found.reason or "")
+    with pytest.raises(ValueError):
+        stats.sign_flip([0.5, math.nan])
+
+
+def test_few_differing_tasks_cannot_reach_significance_and_the_sign_flip_result_says_so() -> None:
+    five = stats.sign_flip([1.0] * 5 + [0.0] * 2)
+    six = stats.sign_flip([1.0] * 6 + [0.0])
+
+    assert five.p_value == pytest.approx(0.0625) and five.underpowered  # 2 * 0.5**5, above the level
+    assert "smallest possible p-value is 0.0625" in (five.note or "")
+    assert six.p_value == pytest.approx(0.03125) and not six.underpowered
+    assert "smallest possible" not in (six.note or "")
+
+
+def test_one_differing_task_is_as_far_from_zero_under_either_sign() -> None:
+    """Two assignments, the same distance from zero: p is 1, counted like any other case."""
+    values = np.array([0.0, 0.5, 0.0, 0.0])
+    found = stats.sign_flip(values)
+
+    assert found.p_value == pytest.approx(1.0) == _every_sign(values)
+    assert found.underpowered and found.detail == {"differing": 1, "assignments": 2}
+    assert "smallest possible p-value is 1" in (found.note or "")
+
+
+def _sign_flip_rejections(spread: float) -> float:
+    return _rejections(lambda sample: stats.sign_flip(differences(*sample), resamples=2000), spread)
+
+
+def test_the_sign_flip_test_keeps_its_level_where_cmh_does_not() -> None:
+    """The same samples as the two CMH tests above. Agents that differ task by task without differing on
+    average are what this test's null describes, so it finds "a difference" about as often as it claims."""
+    assert _sign_flip_rejections(spread=0.0) <= 0.07
+    assert _sign_flip_rejections(spread=0.15) <= 0.07  # CMH: more than 12%, measured at 25%
+
+
+def test_the_sign_flip_test_finds_a_difference_that_is_there() -> None:
+    found = []
+    for seed in range(100):
+        a, b = outcomes(20, 3, 0.7, 0.4, seed=seed)
+        found.append(stats.sign_flip(differences(a, b), resamples=2000).p_value)
+    assert np.mean([p is not None and p < stats.ALPHA for p in found]) > 0.9
+
+
+def test_copies_of_one_attempt_are_no_new_evidence_for_the_sign_flip_test() -> None:
+    """A deterministic agent's repeated attempts are copies. Per task the rates stay what one attempt
+    gave, so this test's answer stays; CMH counts every copy as an independent try and its p-value falls."""
+    a = np.array([[True]] * 9 + [[False]] * 3)
+    b = np.array([[False]] * 7 + [[True]] * 5)
+    once = stats.sign_flip(differences(a, b))
+    copied_a, copied_b = np.repeat(a, 5, axis=1), np.repeat(b, 5, axis=1)
+
+    assert stats.sign_flip(differences(copied_a, copied_b)).p_value == once.p_value
+    assert once.p_value == pytest.approx(stats.mcnemar(a[:, 0].tolist(), b[:, 0].tolist()).p_value)
+    assert (stats.cmh(tables(copied_a, copied_b)).p_value or 1.0) < once.p_value / 10
 
 
 # --- bootstrap --------------------------------------------------------------------------------------
@@ -452,6 +571,7 @@ def test_the_time_only_doubles_when_the_tasks_double() -> None:
             stats.mcnemar(first, second)
             stats.bootstrap_mean(values, resamples=2000)
             stats.minimum_detectable_effect(values)
+            stats.sign_flip(values, resamples=2000)
             best = min(best, time.perf_counter() - start)
         return best
 

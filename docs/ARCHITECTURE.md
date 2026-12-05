@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified against the code: 2026-12-04, after M4.
+Last verified against the code: 2026-12-04, after M5.
 
 ## The pieces
 
@@ -25,14 +25,15 @@ flowchart LR
 
 | Piece | Trust | Does | Never |
 |---|---|---|---|
-| Web app (`web/`) | Trusted | Shows the overview, experiments, comparisons of runs, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence as anything but text |
-| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`, `api_compare`) | Trusted | Validates requests, changes state, serves results, evidence and comparisons; imports repositories and builds tasks with git plumbing | Touches Docker, runs repository code, or opens a trial folder |
+| Web app (`web/`) | Trusted | Shows the overview, experiments, comparisons of runs, the Optimization Lab, one attempt with its trace, failures, the Guardian, repositories, datasets and the builder; starts the actions the API offers | Talks to anything but the API, or renders evidence or an instruction file as anything but text |
+| API (`agenteval.api`, `api_library`, `api_evidence`, `api_insights`, `api_compare`, `api_optimization`) | Trusted | Validates requests, changes state, serves results, evidence and comparisons; imports repositories and builds tasks with git plumbing; records instruction bundles and runs the optimization loop's steps | Touches Docker, runs repository code, opens a trial folder, or reads an instruction file as anything but bytes |
 | Command line (`aes`) | Trusted | Everything the API does, plus validation, which needs Docker | Skips a check the API applies: both call the same services |
 | Upstream checkers (subprocess) | Trusted tool | Check a task statically; run its controls in fresh offline containers | Write into this repository, or keep an image after the run |
 | Imported repository mirror | **Untrusted data** | Is read by `git ls-tree`, `cat-file` and `log` | Has any of its code, hooks or git configuration run |
 | Worker (`agenteval.worker`) | Trusted | Claims jobs, launches Harbor, relays its phases, records outcomes with their evidence, applies policies, recovers after a crash | Runs more than once at a time, or runs anything an agent wrote |
 | Harbor subprocess | Trusted tool | Builds the image, runs the agent, runs the verifier, reports its phases through our plugin | Receives provider credentials it was not given by name |
 | Trial container | **Untrusted** | Runs the agent and the repository's code as a non-root user | Gets the Docker socket, privileges, or (for agents needing none) a network |
+| Instruction bundle (`instruction_bundle`) | **Untrusted data** | Is stored byte for byte under its hash, written to a file for a trial, and shown as text | Is parsed, formatted or run on the host |
 | Trial folder (`.data/jobs/<job>/`) | **Untrusted data** | Holds what the trial left: the trajectory, the diff, the verifier's files. Harbor copies it out as it is, links included | Is served, or has a link in it followed |
 | Artifact store (`.data/artifacts/`) | Trusted, redacted | Holds the redacted copy of each ended attempt's evidence, under a recorded hash | Holds anything that was not redacted first |
 
@@ -59,12 +60,16 @@ bare mirror in `.data/repos/`, then a profile computed from its files and histor
 
 1. A dataset version is frozen, as above.
 2. `POST /experiments` lays out a run per agent and an attempt per task and
-   repetition. Nothing is queued yet.
+   repetition. Nothing is queued yet. An experiment may be kept to one split, and a run
+   may carry an instruction bundle; the endpoint offers neither, the optimization loop
+   uses both.
 3. `POST /experiments/{id}/start` re-checks the stored files and the hash, moves
    the experiment to `running` and inserts one job per attempt, in one transaction.
 4. A worker slot claims a job, moves the attempt to `running`, and launches
    Harbor with the hardening overlay, the lifecycle plugin, and the no-network
-   overlay for agents that need no network.
+   overlay for agents that need no network. When the run carries an instruction
+   bundle, the worker first writes it to a file beside the job's log and gives an
+   agent that takes instructions the path; the agent copies the file into its trial.
 5. Harbor runs the agent and then the verifier, and writes `result.json`. Its
    plugin appends one line per phase to a file; the worker relays those lines
    into `attempt_event` while it waits.
@@ -102,21 +107,49 @@ one value.
 A run is one agent configuration within one experiment. `aes compare`, `GET /compare` and the
 Compare page all call `comparison.compare`, which stores nothing (ADR 0011):
 
-1. **The guard.** Every pair of the runs asked for must be on the same dataset version and attempt
-   budget, and a reference or simulated agent is never compared against a real one. A refusal's
-   error code is the rule.
+1. **The guard.** Every pair of the runs asked for must be on the same dataset version, split and
+   attempt budget, and a reference or simulated agent is never compared against a real one. A
+   refusal's error code is the rule.
 2. **Outcomes per task.** Each attempt is met, not met or unavailable (`metrics.attempt_metric`).
    A run's rate is over its decided attempts, with a Wilson interval; the rest are counted.
 3. **Pairing.** Two runs are compared on the tasks both have a decided attempt on. A task either
    lacks is left out and counted, with why. The effect is the mean per-task difference, with a
    bootstrap interval that resamples tasks; the test is McNemar's with one attempt per task and
-   Cochran-Mantel-Haenszel with more. Holm and Bonferroni cover every pair of the report.
+   Cochran-Mantel-Haenszel with more, with a sign-flip test on the per-task differences beside it:
+   CMH asks about these tasks, the sign-flip test about tasks like these. Holm and Bonferroni cover
+   every pair of the report, for each test.
 4. **What the data cannot support is not shown.** A statistic whose assumptions fail is "not enough
    data" with the reason; a cost nobody recorded is unavailable and gives a run no place on the
    cost front.
 5. **The report states what it rests on**: the dataset version and its integrity hash, each run's
    id and agent configuration hash, the methods, the corrections and the seed. `report.py` exports
    it as JSON and as Markdown.
+
+## How an agent's instruction file is improved
+
+An optimization session belongs to one agent and one frozen dataset version (ADR 0012). `aes
+optimize`, the `/optimization` endpoints and the Optimization Lab all call `optimization.py`:
+
+1. **Open.** The baseline bundle becomes candidate 0 and the champion. Its development trials are
+   queued, if they fit the session's limits, as an ordinary experiment on the development split.
+2. **Propose.** A person supplies a file. It is stored as the next version of the session's
+   bundle and becomes a candidate. Nothing runs.
+3. **Approve, then evaluate.** A person approves; only then can the candidate's development
+   trials be queued, and only if the limits allow: iterations, the attempt budget, the cost
+   budget, one experiment at a time.
+4. **Decide.** Once those trials have ended, `gate.decide` compares the candidate with the
+   champion on the development tasks: no critical check may regress on any task, and the rise in
+   the solved rate must be supported by the sign-flip test. The verdict is accept, reject, or
+   inconclusive when something was not recorded. It is stored with what it rests on.
+5. **Held-out, once.** An accepted candidate becomes champion and its held-out trials are queued
+   as an experiment on the held-out split, recorded and numbered. Their result is shown when all
+   of them have ended. A person reads it; the loop does not act on it.
+6. **Roll back.** A person may restore an earlier champion, with a reason. The history is kept.
+
+The ledger records every queueing (`reserved`) and, once an experiment's trials have all ended,
+what they recorded (`settled`). Budgets are read from it. The simulated agent `sim-instructed`
+applies whichever of a task's own control patches its instruction file names, so the whole loop
+runs on real containers without a model: it proves the loop and says nothing about any agent.
 
 ## States
 
@@ -129,6 +162,7 @@ states a row may come from, so the loser of a race changes nothing.
 | Experiment | `draft` → `running` → `complete` or `partial`; `draft` or `running` → `cancelled` |
 | Attempt | `pending` → `running` → `finished`, `infra_failed` or `cancelled`; `running` → `pending` on a retry |
 | Job | `queued` → `running` → `succeeded`, `failed` or `cancelled` |
+| Candidate | `proposed` → `approved` → `evaluating` → `accepted`, `rejected` or `inconclusive`; `proposed` or `approved` → `rejected` by a person; `accepted` → `rolled_back`. A baseline starts `accepted` and is never rolled back |
 
 ## Where the guarantees are enforced
 
@@ -167,6 +201,27 @@ states a row may come from, so the loser of a race changes nothing.
 | A cost that was not recorded is unavailable, and gives a run no place on the cost front | `comparison.recorded_mean`, `comparison._front` | `tests/test_comparison.py` |
 | The same runs and seed give the same report | Tasks in key order, a seed that is recorded | `tests/test_comparison.py` |
 | A stored name cannot add Markdown to an exported report | `report._plain` | `tests/test_comparison.py` |
+| An instruction bundle never changes and its hash is the hash of its content | Database trigger and CHECK | `tests/test_bundles.py` |
+| An instruction file is bounded, and reading it takes time in proportion to its size | `bundles.encode`, `instructed_decide.choose` | `tests/test_bundles.py` |
+| The host never interprets an instruction file | `worker.write_instructions` writes bytes; the simulated agent's parser runs in the container | `tests/test_bundles.py`, `tests/test_e2e_optimization.py` |
+| No trial is spent on a candidate before a person approved it | `optimization.evaluate`, a CHECK on the candidate | `tests/test_optimization.py` |
+| A candidate moves only along its state machine, keeps its decision, and is never deleted | `states.py`, database trigger | `tests/test_optimization.py` |
+| A candidate is accepted only when no critical check regressed and the improvement is supported; a higher aggregate does not buy back a regression | `gate.decide` | `tests/test_gate.py`, `tests/test_e2e_optimization.py` |
+| A value that was not recorded is neither a pass nor a failure at the gate | `gate.decide` (inconclusive) | `tests/test_gate.py`, `tests/test_optimization.py` |
+| A run that carries a bundle touches held-out tasks only as the recorded evaluation of an accepted candidate, once | `experiments.create_experiment`, `optimization.decide`, deferred constraint trigger, unique key | `tests/test_optimization.py`, `tests/test_api_optimization.py`, `tests/test_e2e_optimization.py` |
+| Every held-out evaluation is numbered and counted | Database trigger, append-only table | `tests/test_optimization.py` |
+| An experiment's split and a run's bundle never change, and a split experiment holds that split's tasks only | Database triggers | `tests/test_optimization.py` |
+| A session's limits never change, and a session for a real agent has a cost budget | Database trigger, `optimization.start_session` | `tests/test_optimization.py` |
+| Trials are queued only within the iteration limit, the attempt budget and the cost budget | `optimization._admission`, under the session's row lock | `tests/test_optimization.py`, `tests/test_e2e_optimization.py` |
+| The ledger, the champion history and the held-out record are append-only | Database triggers | `tests/test_optimization.py` |
+| A cost that was not recorded is never counted as zero, and stops a session that has a cost budget | `optimization._settle`, `_admission`; `harbor._cost` drops a negative one | `tests/test_optimization.py`, `tests/test_units.py` |
+| Runs on different splits are not compared | `comparison.check_comparable` | `tests/test_api_optimization.py` |
+| One candidate is evaluated at a time, so an accepted one never loses its held-out run to a busy session | `optimization._admission` (`undecided_candidate`) | `tests/test_optimization.py` |
+| A task that another frozen dataset version holds out is not a development task for a run with a bundle | `experiments.lay_out` (`held_out_elsewhere`) | `tests/test_optimization.py` |
+| A candidate's state and the verdict its decision records agree | CHECK constraints on the candidate | `tests/test_optimization.py` |
+| A rollback undoes every champion crowned after the target, whatever its number | `optimization.rollback`, from the champion history | `tests/test_optimization.py` |
+| An agent configuration never changes, and an agent that can reach a model needs a cost budget whatever its label | Database triggers, `optimization.start_session` | `tests/test_optimization.py` |
+| The gate takes no parameter: the same recorded results give the same decision | `optimization.decide`, `gate.decide` with a fixed seed | `tests/test_gate.py`, `tests/test_api_optimization.py` |
 
 ## Where the code lives
 
@@ -181,9 +236,12 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/queue.py` | Idempotent enqueue and `SKIP LOCKED` claim |
 | `src/agenteval/harbor.py` | The Harbor command line, scrubbed environment, result parsing, scoped cleanup |
 | `src/agenteval/worker.py` | Executing a job, relaying its phases, recording its outcome and evidence, cancellation, recovery |
-| `src/agenteval/experiments.py` | Create, start, cancel, roll up |
+| `src/agenteval/experiments.py` | Create, start, cancel, roll up; laying an experiment out on one split, with a bundle |
+| `src/agenteval/bundles.py` | Instruction bundles: bounding, hashing and versioning a file without reading into it |
+| `src/agenteval/gate.py` | The acceptance gate: a pure function from two sides' recorded results to a decision |
+| `src/agenteval/optimization.py` | Sessions, candidates, the steps of the loop, the held-out evaluation, rollback, the limits and the ledger |
 | `src/agenteval/metrics.py` | The three outcomes of the MergeReady-Bench paper, what makes one unavailable, and one stored attempt's outcome |
-| `src/agenteval/stats.py` | The statistics, over scipy and statsmodels: no database, and "not enough data" where a method does not apply |
+| `src/agenteval/stats.py` | The statistics, over scipy and statsmodels, among them the sign-flip test at the level of tasks: no database, and "not enough data" where a method does not apply |
 | `src/agenteval/comparison.py` | Which runs may be compared, pairing them by task, what is left out, and the report |
 | `src/agenteval/report.py` | A comparison report as JSON-ready data and as Markdown |
 | `src/agenteval/redaction.py` | What counts as a secret, and removing it from text and JSON |
@@ -191,10 +249,10 @@ states a row may come from, so the loser of a race changes nothing.
 | `src/agenteval/evidence.py` | Collecting an ended attempt's evidence from the trial folder, storing it, reading it back verified |
 | `src/agenteval/classifier.py` | The failure rules |
 | `src/agenteval/guardian.py` | Policies: loading, versioning, the rules, and rebuilding changed files from a diff |
-| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_compare.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; runs and their comparison; what they share |
+| `src/agenteval/api.py`, `api_library.py`, `api_evidence.py`, `api_insights.py`, `api_compare.py`, `api_optimization.py`, `api_shared.py`, `cli.py` | The ways in: experiments and agents; repositories, tasks, datasets and the builder; one attempt's evidence and the event stream; the overview, failures and the Guardian; runs and their comparison; bundles and the optimization loop; what they share |
 | `demo/ledgerly/history/`, `demo/specs/`, `demo/tasks/` | The demo repository's history, the hand-written specs, and the generated tasks |
 | `demo/policies/` | The demo repository's architecture policy |
-| `harbor_ext/` | The fixture agent, the lifecycle plugin and the Compose overlays Harbor loads |
+| `harbor_ext/` | The fixture agent, the instructed simulated agent with the program it runs in the container, the lifecycle plugin and the Compose overlays Harbor loads |
 | `web/src/` | The web app, organised by feature |
 
 Decisions and their reasons are in [adr/](adr/). Threats and controls are in

@@ -29,6 +29,7 @@ packages = ["src/agenteval"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # harbor_ext, which Harbor loads from the repository root
 markers = ["docker: runs real Harbor trials in Docker (slow)"]
 
 [tool.ruff]

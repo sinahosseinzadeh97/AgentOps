@@ -161,6 +161,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bundles
+         * @description Recorded instruction bundles, newest first, without their text.
+         */
+        get: operations["list_bundles_bundles_get"];
+        put?: never;
+        /**
+         * Post Bundle
+         * @description Record an instruction file. Unchanged content keeps its version; changed content is the next one.
+         */
+        post: operations["post_bundle_bundles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bundles/{bundle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bundle */
+        get: operations["read_bundle_bundles__bundle_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/compare": {
         parameters: {
             query?: never;
@@ -445,6 +486,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/optimization/candidates/{candidate_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Approve
+         * @description A person lets the candidate be evaluated.
+         */
+        post: operations["post_approve_optimization_candidates__candidate_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/candidates/{candidate_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Decide
+         * @description Put the candidate to the gate once its development trials have ended. It takes no parameter:
+         *     the same recorded results always give the same decision.
+         */
+        post: operations["post_decide_optimization_candidates__candidate_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/candidates/{candidate_id}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Evaluate
+         * @description Queue the candidate's development trials. Refused, with the limit's code, when a limit is reached.
+         */
+        post: operations["post_evaluate_optimization_candidates__candidate_id__evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/candidates/{candidate_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Reject
+         * @description A person turns the candidate down before it is evaluated. It stays readable, with the reason.
+         */
+        post: operations["post_reject_optimization_candidates__candidate_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/proposers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proposers
+         * @description Where a candidate's file can come from. A model-backed proposer is registered and not available.
+         */
+        get: operations["list_proposers_optimization_proposers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_optimization_sessions_get"];
+        put?: never;
+        /**
+         * Post Session
+         * @description Open a session and queue its baseline's development trials, if they fit its own limits.
+         */
+        post: operations["post_session_optimization_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Session
+         * @description A session: its limits and what is used, its candidates in order with each decision, the champion
+         *     history, the ledger, and every held-out evaluation with its number. Held-out results appear only for
+         *     a candidate the gate accepted, once every one of its held-out trials has ended.
+         */
+        get: operations["read_session_optimization_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/sessions/{session_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Candidate
+         * @description Put an instruction file forward. Nothing runs until a person approves it and it is evaluated.
+         */
+        post: operations["post_candidate_optimization_sessions__session_id__candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/optimization/sessions/{session_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Rollback
+         * @description Restore an earlier champion. The champions after it become rolled back; the history is kept.
+         */
+        post: operations["post_rollback_optimization_sessions__session_id__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview": {
         parameters: {
             query?: never;
@@ -624,6 +849,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Admission
+         * @description Whether trials may be queued now. `code` names the limit that refuses, and is the error's code.
+         */
+        Admission: {
+            /** Allowed */
+            allowed: boolean;
+            /** Code */
+            code?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** AgentFailures */
         AgentFailures: {
             agent: components["schemas"]["AgentOut"];
@@ -655,6 +892,11 @@ export interface components {
             model: string | null;
             /** Name */
             name: string;
+            /**
+             * Takes Instructions
+             * @description Reads an instruction file, so a run of it can carry a bundle.
+             */
+            takes_instructions: boolean;
             /** Verification */
             verification: string;
         };
@@ -836,6 +1078,157 @@ export interface components {
             /** Value */
             value: boolean | null;
         };
+        /** BundleCreate */
+        BundleCreate: {
+            /**
+             * Content
+             * @description At most 65536 bytes of UTF-8 text.
+             */
+            content: string;
+            /** Name */
+            name: string;
+        };
+        /** BundleDetail */
+        BundleDetail: {
+            /**
+             * Content
+             * @description The instruction file. Untrusted text: show it as text, never as markup.
+             */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Version */
+            version: number;
+        };
+        /** BundleOut */
+        BundleOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Version */
+            version: number;
+        };
+        /** BundleRef */
+        BundleRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Version */
+            version: number;
+        };
+        /** ByPerson */
+        ByPerson: {
+            /** By */
+            by: string;
+        };
+        /** CandidateCreate */
+        CandidateCreate: {
+            /**
+             * Content
+             * @description At most 65536 bytes of UTF-8 text.
+             */
+            content: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Proposed By */
+            proposed_by: string;
+            /**
+             * Proposer
+             * @default human
+             */
+            proposer: string;
+        };
+        /** CandidateView */
+        CandidateView: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By */
+            approved_by: string | null;
+            bundle: components["schemas"]["BundleRef"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            decision: components["schemas"]["DecisionRecord"] | null;
+            development: components["schemas"]["Development"] | null;
+            holdout: components["schemas"]["Holdout"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Champion */
+            is_champion: boolean;
+            /** Note */
+            note: string;
+            /** Parent Seq */
+            parent_seq: number | null;
+            /** Proposed By */
+            proposed_by: string;
+            /** Seq */
+            seq: number;
+            /** Source */
+            source: string;
+            /** State */
+            state: string;
+        };
+        /** ChampionRow */
+        ChampionRow: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Candidate Seq */
+            candidate_seq: number;
+            /** Cause */
+            cause: string;
+            /** Reason */
+            reason: string;
+        };
         /** CheckOut */
         CheckOut: {
             /** Evaluator Id */
@@ -905,6 +1298,11 @@ export interface components {
             rate_a: number | null;
             /** Rate B */
             rate_b: number | null;
+            task_level?: components["schemas"]["Significance"] | null;
+            /** Task Level P Bonferroni */
+            task_level_p_bonferroni?: number | null;
+            /** Task Level P Holm */
+            task_level_p_holm?: number | null;
             /** Tasks */
             tasks: number;
             test: components["schemas"]["Significance"];
@@ -917,6 +1315,15 @@ export interface components {
             };
             /** Id */
             id: string;
+        };
+        /** Criterion */
+        Criterion: {
+            /** Detail */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
         };
         /** DatasetCreate */
         DatasetCreate: {
@@ -1011,6 +1418,65 @@ export interface components {
             /** Split */
             split: string;
             task: components["schemas"]["TaskOut"];
+        };
+        /**
+         * DecisionRecord
+         * @description A candidate's stored decision as it is shown: the gate's, a person's refusal, or a baseline's.
+         *
+         *     Only `verdict` and `reasons` are always there; the rest is what the gate recorded (gate.Decision).
+         */
+        DecisionRecord: {
+            /** Alpha */
+            alpha?: number | null;
+            /** By */
+            by?: string | null;
+            /** Candidate Rate */
+            candidate_rate?: number | null;
+            /** Caveats */
+            caveats?: string[];
+            /** Champion Rate */
+            champion_rate?: number | null;
+            /** Criteria */
+            criteria?: components["schemas"]["Criterion"][];
+            /** Difference */
+            difference?: number | null;
+            holdout?: components["schemas"]["HoldoutPlan"] | null;
+            /** Reasons */
+            reasons: string[];
+            /** Regressions */
+            regressions?: components["schemas"]["Regression"][];
+            /** Seed */
+            seed?: number | null;
+            /** Simulated */
+            simulated?: boolean | null;
+            /** Tasks */
+            tasks?: components["schemas"]["TaskRow"][];
+            test?: components["schemas"]["Significance"] | null;
+            /** Unavailable */
+            unavailable?: components["schemas"]["Unavailable"][];
+            /** Verdict */
+            verdict: string;
+        };
+        /**
+         * Development
+         * @description A candidate's solved rate on the development tasks. The rate is over decided attempts.
+         */
+        Development: {
+            /** Attempts */
+            attempts: number;
+            /** Decided */
+            decided: number;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Met */
+            met: number;
+            /** Rate */
+            rate: number | null;
+            /** State */
+            state: string;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -1164,6 +1630,11 @@ export interface components {
             name: string;
             /** Runs */
             runs: components["schemas"]["RunOut"][];
+            /**
+             * Split
+             * @description development or held-out; null when it runs every task.
+             */
+            split: string | null;
             /** Started At */
             started_at: string | null;
             /** State */
@@ -1191,6 +1662,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Split
+             * @description development or held-out; null when it runs every task.
+             */
+            split: string | null;
             /** Started At */
             started_at: string | null;
             /** State */
@@ -1337,6 +1813,46 @@ export interface components {
             /** Task Key */
             task_key: string;
         };
+        /**
+         * Holdout
+         * @description A candidate's held-out evaluation: sealed, not run (with why), running, or available.
+         *
+         *     Numbers appear only once every trial has ended. `look` is the evaluation's number within the session,
+         *     `dataset_look` its number among all sessions on the dataset version, which is what its worth depends on.
+         */
+        Holdout: {
+            /** Attempts */
+            attempts?: number | null;
+            /** Dataset Look */
+            dataset_look?: number | null;
+            /** Decided */
+            decided?: number | null;
+            /** Experiment Id */
+            experiment_id?: string | null;
+            /** Look */
+            look?: number | null;
+            /** Met */
+            met?: number | null;
+            /** Note */
+            note?: string | null;
+            rate?: components["schemas"]["Estimate"] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * HoldoutPlan
+         * @description Whether an accepted candidate's held-out trials were queued, and which limit refused if not.
+         */
+        HoldoutPlan: {
+            /** Code */
+            code?: string | null;
+            /** Queued */
+            queued: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
         /** InstructionFile */
         InstructionFile: {
             /** Bytes */
@@ -1380,6 +1896,51 @@ export interface components {
             files: number;
             /** Name */
             name: string;
+        };
+        /** LedgerRow */
+        LedgerRow: {
+            /** Attempts */
+            attempts: number;
+            /** Candidate Seq */
+            candidate_seq: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Purpose */
+            purpose: string;
+            /** Unrecorded */
+            unrecorded: number | null;
+        };
+        /** Limits */
+        Limits: {
+            /** Attempt Budget */
+            attempt_budget: number;
+            /** Attempts Used */
+            attempts_used: number;
+            /** Cost Budget Usd */
+            cost_budget_usd: string | null;
+            /** Cost Unrecorded */
+            cost_unrecorded: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Iterations Used */
+            iterations_used: number;
+            /** Max Iterations */
+            max_iterations: number;
+            next_evaluation: components["schemas"]["Admission"];
         };
         /** MetricOut */
         MetricOut: {
@@ -1469,6 +2030,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[BundleOut] */
+        Page_BundleOut_: {
+            /** Items */
+            items: components["schemas"]["BundleOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** Page[DatasetOut] */
         Page_DatasetOut_: {
             /** Items */
@@ -1539,6 +2111,17 @@ export interface components {
         Page_RunRow_: {
             /** Items */
             items: components["schemas"]["RunRow"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[SessionSummary] */
+        Page_SessionSummary_: {
+            /** Items */
+            items: components["schemas"]["SessionSummary"][];
             /** Limit */
             limit: number;
             /** Offset */
@@ -1651,6 +2234,22 @@ export interface components {
             /** Test Frameworks */
             test_frameworks: components["schemas"]["Evidence"][];
         };
+        /**
+         * Proposer
+         * @description Where a candidate's file can come from. Only an available proposer may supply one.
+         */
+        Proposer: {
+            /** Available */
+            available: boolean;
+            /** Description */
+            description: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Verification */
+            verification: string;
+        };
         /** RateExplanation */
         RateExplanation: {
             agent: components["schemas"]["AgentOut"];
@@ -1668,6 +2267,22 @@ export interface components {
             run_id: string;
             /** Source */
             source: string;
+        };
+        /** Refusal */
+        Refusal: {
+            /** By */
+            by: string;
+            /** Reason */
+            reason: string;
+        };
+        /** Regression */
+        Regression: {
+            /** Check */
+            check: string;
+            /** Detail */
+            detail: string;
+            /** Task */
+            task: string;
         };
         /**
          * Report
@@ -1764,6 +2379,35 @@ export interface components {
             /** Source Kind */
             source_kind: string;
         };
+        /** Rollback */
+        Rollback: {
+            /** By */
+            by: string;
+            /** Reason */
+            reason: string;
+            /**
+             * To Candidate Id
+             * Format: uuid
+             */
+            to_candidate_id: string;
+        };
+        /**
+         * RunBundle
+         * @description The instruction bundle a run was given: enough to name the exact text.
+         */
+        RunBundle: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+            /** Version */
+            version: number;
+        };
         /** RunMetrics */
         RunMetrics: {
             agent: components["schemas"]["AgentOut"];
@@ -1789,6 +2433,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** @description The instruction file this run was given, if any. */
+            instruction_bundle: components["schemas"]["RunBundle"] | null;
             /** Metrics */
             metrics: components["schemas"]["MetricRateOut"][];
             /** Solved */
@@ -1872,6 +2518,11 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /**
+             * Split
+             * @description development or held-out; null when the run covers every task.
+             */
+            split: string | null;
         };
         /**
          * RunSummary
@@ -1897,6 +2548,130 @@ export interface components {
             /** Unavailable */
             unavailable: number;
         };
+        /** SessionCreate */
+        SessionCreate: {
+            /**
+             * Agent Config Id
+             * Format: uuid
+             */
+            agent_config_id: string;
+            /**
+             * Attempt Budget
+             * @description Trials the session may queue in all.
+             */
+            attempt_budget: number;
+            /**
+             * Attempts Per Task
+             * @default 1
+             */
+            attempts_per_task: number;
+            /**
+             * Baseline Bundle Id
+             * Format: uuid
+             */
+            baseline_bundle_id: string;
+            /**
+             * Cost Budget Usd
+             * @description Required for an agent that calls a model.
+             */
+            cost_budget_usd?: number | string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Max Iterations */
+            max_iterations: number;
+            /** Name */
+            name: string;
+        };
+        /** SessionSummary */
+        SessionSummary: {
+            /** Agent Kind */
+            agent_kind: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Candidates */
+            candidates: number;
+            /** Champion Seq */
+            champion_seq: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dataset Name */
+            dataset_name: string;
+            /** Dataset Version */
+            dataset_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Simulated
+             * @description True unless the agent calls a model. Never evidence about a real agent.
+             */
+            simulated: boolean;
+        };
+        /** SessionView */
+        SessionView: {
+            /** Agent Kind */
+            agent_kind: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Attempts Per Task */
+            attempts_per_task: number;
+            /** Candidates */
+            candidates: components["schemas"]["CandidateView"][];
+            /** Caveat */
+            caveat: string;
+            /** Champion History */
+            champion_history: components["schemas"]["ChampionRow"][];
+            /** Champion Seq */
+            champion_seq: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Dataset Name */
+            dataset_name: string;
+            /** Dataset Version */
+            dataset_version: number;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Development Tasks */
+            development_tasks: number;
+            /** Held Out Tasks */
+            held_out_tasks: number;
+            /** Holdout Looks */
+            holdout_looks: number;
+            /** Holdout Looks On Dataset */
+            holdout_looks_on_dataset: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ledger */
+            ledger: components["schemas"]["LedgerRow"][];
+            limits: components["schemas"]["Limits"];
+            /** Name */
+            name: string;
+            /** Simulated */
+            simulated: boolean;
+        };
         /**
          * Significance
          * @description One test of "these two agents do not differ". `p_value` is None exactly when `reason` says why.
@@ -1920,6 +2695,8 @@ export interface components {
             p_value?: number | null;
             /** Reason */
             reason?: string | null;
+            /** Seed */
+            seed?: number | null;
             /** Statistic */
             statistic?: number | null;
             /**
@@ -2080,6 +2857,18 @@ export interface components {
             task_key: string;
             validation: components["schemas"]["ValidationState"];
         };
+        /**
+         * TaskRow
+         * @description One task's solved rate under each side. None where an attempt has no outcome.
+         */
+        TaskRow: {
+            /** Candidate */
+            candidate: number | null;
+            /** Champion */
+            champion: number | null;
+            /** Task */
+            task: string;
+        };
         /** ToolCallOut */
         ToolCallOut: {
             /** Arguments */
@@ -2112,6 +2901,15 @@ export interface components {
             steps: components["schemas"]["StepOut"][];
             /** Total */
             total: number;
+        };
+        /** Unavailable */
+        Unavailable: {
+            /** Reason */
+            reason: string;
+            /** Task */
+            task: string;
+            /** What */
+            what: string;
         };
         /** ValidationOut */
         ValidationOut: {
@@ -2534,6 +3332,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpecOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_bundles_bundles_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BundleOut_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_bundle_bundles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_bundle_bundles__bundle_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleDetail"];
                 };
             };
             /** @description Not Found */
@@ -3338,6 +4286,513 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_approve_optimization_candidates__candidate_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ByPerson"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_decide_optimization_candidates__candidate_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_evaluate_optimization_candidates__candidate_id__evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_reject_optimization_candidates__candidate_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_proposers_optimization_proposers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposer"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sessions_optimization_sessions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SessionSummary_"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_session_optimization_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_session_optimization_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_candidate_optimization_sessions__session_id__candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_rollback_optimization_sessions__session_id__rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rollback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
                 };
             };
             /** @description Not Found */

@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react'
 import type { Estimate } from './api'
-import { Unavailable } from '../../shared/ui'
+import { Flag, Unavailable } from '../../shared/ui'
 
-export function Flag({ children }: { children: ReactNode }) {
-  return <span className="rounded-sm border border-warn/50 px-1.5 font-mono text-[11px] text-warn">{children}</span>
-}
+export { Flag }
 
 /** A number the data cannot support, with the API's own reason: "not enough data: ..." or "unavailable: ...". */
 export function Missing({ reason }: { reason: string | null | undefined }) {

@@ -22,6 +22,7 @@ It uses Vite, React, TypeScript, Tailwind, and TanStack Query.
 | `features/guardian/` | Policy versions, rules and recorded evaluations |
 | `features/experiments/` | Experiments page, comparison, attempts, form, typed API client and lifecycle stream |
 | `features/compare/` | Compare page: run picker, rates with intervals, pair-by-pair tests, cost fronts, refusals, exports |
+| `features/optimization/` | Optimization Lab: sessions, limits, candidates with their decisions, sealed held-out results, the ledger |
 | `features/repositories/` | Repositories page, import form, intelligence, typed API client |
 | `features/datasets/` | Datasets page, detail, form, typed API client |
 | `features/builder/` | Builder page, spec detail, typed API client |

@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from conftest import DEMO_TASK
+from conftest import DEMO_TASK, PLAIN_AGENTS
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -88,7 +88,9 @@ def slow_agent(session: Session, tmp_path: Path) -> AgentConfig:
 def test_reference_and_fixture_agents_through_the_whole_pipeline(
     session: Session, frozen: DatasetVersion, agents: dict[str, AgentConfig], running_worker: None
 ) -> None:
-    experiment = create_experiment(session, "skeleton", frozen.id, [agent.id for agent in agents.values()], 2)
+    experiment = create_experiment(
+        session, "skeleton", frozen.id, [agents[name].id for name in PLAIN_AGENTS], 2
+    )
     start_experiment(session, experiment.id)
     session.commit()
     _wait(lambda: _experiment_state(experiment.id) != "running", 600, "the experiment to finish")

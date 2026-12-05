@@ -44,6 +44,34 @@ def test_reported_usage_is_kept_exactly(tmp_path: Path) -> None:
     assert (outcome.n_input_tokens, outcome.n_cache_tokens, outcome.n_output_tokens) == (1200, 0, 340)
 
 
+@pytest.mark.parametrize("reported", [1e12, "1e30", 1_000_000, "999999.9999995"])
+def test_a_cost_or_a_count_too_large_to_store_stays_unavailable_and_never_costs_the_result(
+    tmp_path: Path, reported: object
+) -> None:
+    """The cost column holds less than a million dollars. A larger number would fail the write that
+    records the whole trial, so it is treated as what it is: not a believable measurement."""
+    usage = {"cost_usd": reported, "n_input_tokens": 2**63, "n_output_tokens": 2**63 - 1}
+    outcome = parse_result(_result(tmp_path, agent_result=usage, verifier_result={"rewards": {PRIMARY: 1.0}}))
+    assert outcome.cost_usd is None and outcome.rewards == {PRIMARY: 1.0}
+    assert (outcome.n_input_tokens, outcome.n_output_tokens) == (None, 2**63 - 1)
+    (tmp_path / "other").mkdir()
+    kept = parse_result(_result(tmp_path / "other", agent_result={"cost_usd": "999999.999999"}))
+    assert kept.cost_usd == Decimal("999999.999999")
+
+
+@pytest.mark.parametrize("reported", [-0.5, "-1", -0.0000001, float("-inf")])
+def test_a_negative_cost_is_not_a_cost_and_stays_unavailable(tmp_path: Path, reported: object) -> None:
+    """A budget that summed a negative number would grow with every such trial."""
+    result = tmp_path / "result.json"
+    result.write_text(
+        json.dumps(
+            {"agent_result": {"cost_usd": reported}, "verifier_result": {"rewards": {"a": 1}}}
+        ).replace("-Infinity", '"-inf"')
+    )
+    outcome = parse_result(result)
+    assert outcome.cost_usd is None and outcome.rewards == {"a": 1.0}
+
+
 def test_a_trial_the_verifier_never_graded_has_no_rewards(tmp_path: Path) -> None:
     outcome = parse_result(_result(tmp_path, exception_info={"exception_type": "RuntimeError"}))
     assert outcome.rewards is None

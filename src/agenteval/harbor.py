@@ -29,6 +29,10 @@ log = logging.getLogger("agenteval.harbor")
 STOP_GRACE_SECONDS = 60
 DOCKER_TIMEOUT_SECONDS = 60
 LIFECYCLE_PLUGIN = "harbor_ext.live_plugin:LifecyclePlugin"
+MAX_COST = Decimal(
+    "999999.999999"
+)  # what the cost column holds: more would fail the write of the whole result
+MAX_COUNT = 2**63 - 1  # likewise for a token count
 
 
 @dataclass(frozen=True)
@@ -61,7 +65,9 @@ def _mapping(value: object) -> dict[str, Any]:
 
 
 def _count(value: object) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+    return (
+        value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_COUNT else None
+    )
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -80,7 +86,8 @@ def _cost(value: object) -> Decimal | None:
         cost = Decimal(str(value))
     except InvalidOperation:
         return None
-    return cost if cost.is_finite() else None
+    # A negative cost would make a budget grow, and one the column cannot hold would cost the trial its result.
+    return cost if cost.is_finite() and 0 <= cost <= MAX_COST else None
 
 
 def _rewards(value: object) -> dict[str, float] | None:

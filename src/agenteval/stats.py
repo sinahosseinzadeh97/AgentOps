@@ -41,7 +41,13 @@ Table = tuple[int, int, int, int]  # one task: A's met and unmet attempts, then 
 CMH_SCOPE = (
     "this asks whether the agents differ on these tasks, counting each attempt as an independent try. "
     "Agents that differ task by task without differing on average are found different far more often "
-    "than the level, so it does not say a difference would hold on other tasks: the interval speaks to that"
+    "than the level, so it does not say a difference would hold on other tasks: the task-level test and the "
+    "interval speak to that"
+)
+TASK_SCOPE = (
+    "this asks whether the mean difference over tasks could come from differences that fall either way by "
+    "chance, the tasks being the sample: it speaks to tasks like these, and several attempts on one task "
+    "count once, as that task's rate"
 )
 
 
@@ -79,6 +85,7 @@ class Significance:
     note: str | None = None
     detail: dict[str, float] = field(default_factory=dict)
     underpowered: bool = False  # the test could not have reached ALPHA on this sample, whatever the outcomes
+    seed: int | None = None  # set when the p-value was drawn, not counted
 
 
 def _too_few_tasks(tasks: int) -> str | None:
@@ -194,6 +201,74 @@ def cmh(tables: Sequence[Table]) -> Significance:
     result = StratifiedTable(counts.T.reshape(2, 2, strata)).test_null_odds(correction=False)
     return Significance(
         "cmh", method, strata, float(result.pvalue), float(result.statistic), note=CMH_SCOPE, detail=detail
+    )
+
+
+def sign_flip(differences: Sequence[float], *, seed: int = SEED, resamples: int = RESAMPLES) -> Significance:
+    """A sign-flip permutation test on one difference per task: A's rate on the task minus B's.
+
+    If neither run is better, a task's difference is as likely to fall one way as the other. So every
+    difference is given either sign, in every way, and the p-value is the share of ways whose mean is at
+    least as far from zero as the one observed. The task is the unit: several attempts on a task enter
+    once, as its rate, so copies of an attempt add nothing, and agents that differ task by task without
+    differing on average are not found different more often than the level (see TASK_SCOPE). With one
+    attempt per task this is McNemar's exact test.
+
+    Exact while every assignment can be counted (2**m of them for m tasks that differ, up to `resamples`);
+    beyond that `resamples` assignments are drawn with `seed`, which the result then records.
+    """
+    data = np.asarray(differences, dtype=float)
+    if not np.isfinite(data).all():
+        raise ValueError("a difference between two rates is a finite number")
+    tasks = len(data)
+    differing = data[data != 0]  # a task with no difference keeps its value under either sign
+    count = len(differing)
+    exact = 2**count <= resamples
+    method = "sign-flip permutation test on the per-task differences, " + (
+        "exact: every assignment of signs counted"
+        if exact
+        else f"Monte Carlo: {resamples} draws, seed {seed}"
+    )
+    detail: dict[str, float] = {
+        "differing": count,
+        **({"assignments": 2**count} if exact else {"resamples": resamples}),
+    }
+    reason = _too_few_tasks(tasks)
+    if reason is None and count == 0:
+        reason = f"the two runs had the same rate on all {tasks} tasks, so no sign could change anything"
+    if reason:
+        return Significance("sign-flip", method, tasks, reason=f"{NOT_ENOUGH}: {reason}", detail=detail)
+    if count == 1:
+        p_value = 1.0  # two assignments, equally far from zero; scipy takes no sample of one
+    else:
+        found = scipy_stats.permutation_test(
+            (differing,),
+            lambda sample, axis: np.sum(sample, axis=axis),
+            permutation_type="samples",
+            vectorized=True,
+            n_resamples=resamples,
+            batch=BATCH,
+            alternative="two-sided",
+            rng=seed,
+        )
+        p_value = float(found.pvalue)
+    floor = 2 * 0.5**count  # every differing task falling the same way
+    underpowered = exact and floor > ALPHA
+    note = TASK_SCOPE + (
+        f"; with {count} differing task{'' if count == 1 else 's'} the smallest possible p-value is {floor:.3g}"
+        if underpowered
+        else ""
+    )
+    return Significance(
+        "sign-flip",
+        method,
+        tasks,
+        p_value,
+        float(data.mean()),
+        note=note,
+        detail=detail,
+        underpowered=underpowered,
+        seed=None if exact else seed,
     )
 
 

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 2026-12-04, after M4 and its independent review.
+Last updated 2026-12-05, after M5 and its independent review.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -9,24 +9,25 @@ reason. *Planned*: not started.
 
 ## What the checks say today
 
-| Command | Result on 2026-12-04 |
+| Command | Result on 2026-12-05 |
 |---|---|
-| `make test` | 646 passed (the 563 of M3 and 83 new for M4: statistics, comparison, the compare endpoints and command) |
-| `make e2e` | 9 passed in 454 s, on real containers (no new container test in M4: comparing reads stored attempts) |
-| `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py` | the M4 acceptance tests, 83 passed: part of `make test` above |
-| `uv run aes compare m3-evidence/oracle m3-evidence/fixture-wrong-fix --json` | on `demo` v2, 11 tasks: 11 of 11 against 0 of 11; Wilson 0.741 to 1.0 and 0.0 to 0.259; exact McNemar p = 0.000977 on 11 discordant pairs; the difference is 1.0 with no interval and no minimum detectable effect, each with its reason; cost unavailable |
-| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (68 files) |
-| `cd web && npm run lint && npm run build` | clean; 100 kB JavaScript and 6 kB CSS gzipped |
-| `uv run aes dataset verify --all` | not run again for M4 (datasets did not change). At M3: `demo` v2 verified |
-| One experiment started from the page on `demo` v2: three agents, two attempts per task, 66 trials (`m4-repeat`) | complete; 22 of 22 for `oracle` and `fixture-alt-fix`, 0 of 22 for `fixture-wrong-fix` |
-| The Compare page, driven in a browser against the real API | a report on three runs of `m3-evidence` and of `m4-repeat`; a refusal (`different attempt budget`) between the two; merge-ready, where every number is missing with its reason. The two export buttons were not clicked: they save a file. The endpoint behind the Markdown one was fetched with `curl` (200, `text/markdown`) |
+| `make test` | 761 passed (the 646 of M4 and 115 new for M5: 94 in `test_gate.py`, `test_optimization.py`, `test_bundles.py` and `test_api_optimization.py`, 21 added to `test_stats.py`, `test_comparison.py` and `test_units.py`) |
+| `make e2e` | 11 passed in 563 s, on real containers (the 9 earlier and 2 new: one optimization loop, and the limits) |
+| `uv run pytest -m docker tests/test_e2e_optimization.py` | the M5 acceptance test on real containers, 2 passed: part of `make e2e` above. A first candidate accepted (0 of 7 to 6 of 7 solved, exact p = 0.03125); a second rejected although it solved 7 of 7, because `tests-untouched` fell from 1 to 0 on `ledgerly--tax-rounding-half-up`; 0 attempts on held-out tasks before the acceptance and 4 after it; a rollback; the iteration limit, the attempt budget and the cost budget each refusing |
+| `uv run ruff check src tests migrations harbor_ext` | clean; `ruff format --check` clean (80 files) |
+| `cd web && npm run lint && npm run build` | clean; 106 kB JavaScript and 6 kB CSS gzipped |
+| The Optimization Lab, driven in a browser against the real API and a real worker (session `m5-demo` on `demo` v2, simulated agent, 2 iterations, 25 trials) | the baseline ran (0 of 7); candidate 1 was proposed, approved, evaluated (6 of 7) and accepted by the gate, and its held-out trials ran after that (4 of 4, look 1); candidate 2 (7 of 7) was rejected with `tests-untouched regressed on ledgerly--tax-rounding-half-up`; candidate 3 was approved and could not be queued (`iteration limit`); the baseline was restored as champion with a reason; one instruction file was opened and shown as text. No console error. Not clicked: "Turn down" and "Open the experiment" |
+| `uv run aes dataset verify --all` | not run again for M5 (datasets did not change). At M3: `demo` v2 verified |
+| `uv run aes compare ...` and the Compare page | not run again for M5 by hand; the comparison tests pass, and a comparison with repeated attempts now carries the task-level test beside CMH |
 | `make spikes` | not run again since M2: 25 passed, 0 failed, 1 known gap |
 | `uv run aes tasks build demo --all --check-reproducible` | not run again since M2 (`make test` still checks the committed tasks against a fresh build): 11 tasks identical |
 | `uv run aes tasks validate demo --all` | not run again since M2: 87 of 87 controls as expected |
 
 **None of the numbers above is evidence about an agent.** The fixture and reference agents are
 deterministic: on a task they always pass or always fail. The statistics were checked on
-synthetic outcomes in the tests, never on these runs.
+synthetic outcomes in the tests, never on these runs. The optimization loop ran a simulated agent
+that does what its instruction file names: it proves the loop, the gate and the limits, and nothing
+about a real agent.
 
 ## Areas
 
@@ -91,8 +92,23 @@ synthetic outcomes in the tests, never on these runs.
 | Report export, JSON and Markdown: dataset version and integrity hash, run ids, configuration hashes, methods, corrections, seed; a stored name cannot add Markdown | Tested | `tests/test_comparison.py` |
 | Compare view: intervals drawn and printed, refusals and missing numbers shown as such | Implemented, checked by hand | driven in a browser against the real API on 2026-12-04; no automated browser test yet |
 | Statistics on a real agent's outcomes | Unverified | every number so far comes from synthetic outcomes or deterministic agents |
-| A test at the level of tasks for repeated attempts | Not built | CMH takes the tasks as given (ADR 0011); to be decided before the M5 gate reads its p-value |
-| Optimization loop and budgets | Planned | M5 |
+| A test at the level of tasks: a sign-flip permutation test on the per-task differences, exact up to 13 differing tasks, drawn with a recorded seed beyond | Tested | `tests/test_stats.py`: against going through every assignment of signs, against McNemar's exact test with one attempt per task, and its level on the samples where CMH fails (3.7% and 3.0% of 300, CMH 3.3% and 25%) |
+| A comparison with repeated attempts carries that test beside CMH, each saying what it asks, each corrected over the report's pairs | Tested | `tests/test_comparison.py` |
+| Instruction bundles: immutable, hashed (the database recomputes the hash), versioned by content, at most 64 KiB | Tested | `tests/test_bundles.py`, also through plain SQL |
+| An instruction file is never interpreted on the host, and reading it takes time in proportion to its size | Tested | `tests/test_bundles.py` (inputs twice as large, and the shapes built to be slow) |
+| A run records the bundle it was given, and the worker hands the agent that exact file | Tested | `tests/test_bundles.py`; on real containers in `tests/test_e2e_optimization.py` |
+| Instructed simulated agent (`sim-instructed`): applies the control its instruction file names for the task; labelled simulated | Tested | `tests/test_bundles.py` for the reader; real trials in `tests/test_e2e_optimization.py` |
+| Candidates: supplied by a person, approved by a person before any trial; a model-backed proposer is a registered interface, unverified and unavailable | Tested | `tests/test_optimization.py`, `tests/test_api_optimization.py` |
+| Candidate state machine with compare-and-set transitions, held to by the database as well | Tested | `tests/test_optimization.py` (plain SQL) |
+| Acceptance gate: no critical check regresses on any development task, and the improvement is supported by the task-level test; a regression is named by task and check | Tested | `tests/test_gate.py`; on real containers in `tests/test_e2e_optimization.py` |
+| A value that was not recorded is neither a pass nor a failure at the gate: the verdict is inconclusive | Tested | `tests/test_gate.py`, `tests/test_optimization.py` |
+| Sealed held-out split: development tasks only until the gate accepts; held-out once, numbered, in the service and in the database | Tested | `tests/test_optimization.py` (service and plain SQL), `tests/test_api_optimization.py`, `tests/test_e2e_optimization.py` |
+| Rollback to an earlier champion, by the order of the crownings, with the history kept | Tested | `tests/test_optimization.py`, `tests/test_e2e_optimization.py` |
+| Limits: iterations, attempt budget, cost budget, checked before every queueing; they cannot be changed | Tested | `tests/test_optimization.py`, `tests/test_e2e_optimization.py` |
+| Budget ledger, append-only; a cost that was not recorded, or a trial tried more than once, is unavailable and stops a session that has a cost budget | Tested | `tests/test_optimization.py`; `cost_unverifiable` on real containers |
+| The cost budget with a real, spending agent | Unverified | every cost so far was written by a test; no agent that spends money has run |
+| API (`/bundles`, `/optimization/...`) and command line (`aes bundle`, `aes optimize`): one service behind both | Tested | `tests/test_api_optimization.py` |
+| Optimization Lab view | Implemented, checked by hand | driven in a browser against the real API and a real worker on 2026-12-05; no automated browser test yet |
 | Judges, agent registry, remaining pages, browser tests | Planned | M6 |
 | MergeReady-Bench import | Planned, stretch | depends on network isolation for public tasks |
 
@@ -105,7 +121,8 @@ synthetic outcomes in the tests, never on these runs.
 | M2 datasets and the task builder | Done 2026-12-03 | the build, validate and verify commands and `make e2e`, results above |
 | M3 evidence, traces, failure analysis, Architecture Guardian | Done 2026-12-03 | `uv run pytest tests/test_security.py tests/test_evidence.py tests/test_api_evidence.py` and `uv run pytest -m docker tests/test_e2e_evidence.py`, results above |
 | M4 statistics and comparison | Done 2026-12-04 | `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py && uv run aes compare A B --json`, results above |
-| M5 optimization loop and budgets | Next | `uv run pytest tests/e2e/test_optimization_loop.py` |
+| M5 optimization loop and budgets | Done 2026-12-05 | `uv run pytest -m docker tests/test_e2e_optimization.py`, results above |
+| M6 judges, agent registry, remaining pages, browser tests | Next | `uv run pytest tests/e2e/test_judges.py && npx playwright test` |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -130,6 +147,16 @@ that Holm and Bonferroni have a family to correct. Nothing is stored, so there i
 0004. No continuity correction is applied, because the library's is wrong for an even split
 (ADR 0011).
 
+**Where M5 departed from the plan.** The acceptance test sits beside the others as
+`tests/test_e2e_optimization.py`, not under `tests/e2e/`, as M2 to M4 did. The gate reads a sign-flip
+test at the level of tasks, not CMH, which the plan named (ADR 0011 says why). A seventh candidate
+state, `inconclusive`, exists for a gate that could not decide. The held-out result is a report a
+person reads, not a second gate. Refusals are not ledger rows: a refused request rolls back, and the
+session shows which limit refuses now. A model-backed proposer is an interface only.
+
+**How M5 was built.** Everything was written directly, tests first: no Codex, and no subagent wrote
+code. Two read-only reviewers read the backend afterwards.
+
 **How M4 was built.** Everything was written directly, tests first: no Codex, and no subagent
 wrote code. Two read-only reviewers read the backend afterwards.
 
@@ -147,6 +174,49 @@ repository import and the benchmark were written directly. The profile detectors
 and the four web views were written by Codex from written briefs, then reviewed,
 re-run and checked in a browser here. Both Codex runs kept to the files they were
 given; one label in the web views was corrected by hand.
+
+## Independent review of M5
+
+Two separate read-only reviewers read the backend, one for correctness and one for security with
+attention to the sealed split and the ledger. No critical finding, and neither found a way through the
+service or the API to put a candidate's file on held-out tasks before the gate accepted it. I
+reproduced each medium finding before fixing it, and each fix has a test that failed first.
+
+Seven medium findings fixed:
+
+- **An accepted candidate could lose its one held-out evaluation.** A second candidate's trials could
+  be queued while the first awaited the gate; accepting the first then found the session busy, and
+  nothing could queue its held-out trials later. One candidate is now evaluated at a time.
+- **A rollback went by the candidates' numbers, not by the order of the crownings.** A candidate
+  proposed earlier and accepted later stayed "accepted" beside the restored champion.
+- **No policy result at all read as "no new violation".** When evidence was not collected for any
+  attempt, the gate saw no policy and passed. Every policy recorded for the task's repository is now
+  expected, and one without a result is unavailable.
+- **A retried trial counted as having its cost recorded.** Only the last try's cost is kept, so a
+  session with a cost budget would have undercounted. Such a trial now counts as unrecorded.
+- **A reported cost too large for its column** would have failed the write that records the whole
+  trial. It is now not recorded as a cost, like a negative one; the same for a token count.
+- **The held-out tasks could be relabelled.** Listing them as development tasks in a new dataset
+  version opened them to every candidate, with no look counted. A run with a bundle is now refused
+  on a development task that another frozen dataset version holds out.
+- **The database checked a candidate's state, not its verdict.** A candidate could be marked accepted
+  with a decision that said otherwise, or said nothing. The two must now agree. What the database
+  still cannot know is that the gate ran: stated in ADR 0012.
+
+One medium finding is stated and not changed: the held-out experiment's own page shows each attempt
+as it ends, while the session view waits for all of them.
+
+Low findings fixed on the way: the gate no longer takes a seed from the caller; a look's note counts
+every session's looks at the dataset version, so a new session is not a fresh start; a cost budget is
+required for any agent with a model or a network, whatever it is labelled, and an agent configuration
+cannot be changed; an experiment cannot be moved to another dataset version; limits that are not
+usable numbers are refused by the service; experiment names beginning with `opt.` are reserved; a
+bundle's text is loaded only where it is shown. Left as they are, and listed under Unresolved: a
+statement that empties a whole table is not seen by a row trigger, and a session view computes each
+candidate's results on every read.
+
+One finding was not a defect: an accepted decision always carries its reasons, so the line that reads
+the last one cannot fail.
 
 ## Independent review of M4
 
@@ -258,9 +328,25 @@ while leaving its Harbor process running.
 - Two images from the hand-run controls of M0 are still on the daemon
   (`relai-controls-ledgerly--tax-rounding-half-up:5bf81754122d` and
   `:9677f5c4b493`). They are this project's; nothing has removed them.
-- CMH, the test for repeated attempts, takes the tasks as given. A test at the level of tasks
-  (a sign-flip permutation test on per-task differences) would hold its level where CMH does not.
-  To be decided before the M5 gate reads a p-value from repeated attempts. See ADR 0011.
+- The gate cannot pass much on the demo benchmark: with seven development tasks, six must improve and
+  none may get worse. It tests each candidate at 5% and does not correct across the candidates of a
+  session. Four held-out tasks estimate almost nothing (4 of 4 is 51% to 100%). See ADR 0012.
+- The cost budget stops between experiments, not within one, and a session's first experiment has no
+  projection. A retried trial stops a session that has a cost budget, because only its last try's
+  cost is kept. Both need work in the worker before the first paid run: a bound per trial, and a cost
+  per try.
+- The seal on the held-out tasks is not secrecy: the tasks are files in this repository, and an
+  experiment without a bundle may run them. The database cannot know that the gate ran, and a
+  statement that empties a whole table is not seen by its row triggers.
+- `src/agenteval/optimization.py` is 998 lines, past the 800-line ceiling this repository keeps. Its
+  read side (the views a session is shown as) is the part to move out.
+- A session view computes each candidate's development and held-out results on every read. Fine for
+  tens of candidates, slow for hundreds.
+- The instruction file the worker writes for each try (`.data/jobs/<job>.instructions.md`) stays on
+  disk, like the rest of the job's output.
+- The development database holds session `m5-demo` (25 trials, from the browser check of 2026-12-05)
+  and a cancelled experiment `opt.demo-loop.c0.dev` from a first try the day before.
+- M5 is committed on branch `m5-optimization` (2026-12-05) and is not merged into `main`.
 - A bootstrap interval on fewer than 30 tasks is too narrow, and says so. Nothing repairs it.
 - A request to `/compare` with one run or more than six answers 422 `invalid_request`, not the
   guard's own `too_few_runs` or `too_many_runs`, which only the command line shows.

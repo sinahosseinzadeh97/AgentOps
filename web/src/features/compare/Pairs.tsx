@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Comparison, Report } from './api'
+import type { Comparison, Report, Significance } from './api'
 import { pValue, percent, plural, points, size } from './api'
 import { Flag, Missing } from './Missing'
 import { IntervalMark } from '../../shared/intervals'
@@ -12,6 +12,9 @@ const COUNT_NAMES: Record<string, string> = {
   neither: 'neither',
   strata: 'tasks as strata',
   mantel_fleiss: 'Mantel-Fleiss criterion',
+  differing: 'tasks that differ',
+  assignments: 'sign assignments counted',
+  resamples: 'sign assignments drawn',
 }
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
@@ -51,19 +54,20 @@ function Difference({ each, level }: { each: Comparison; level: string }) {
   )
 }
 
-function Test({ each, report }: { each: Comparison; report: Report }) {
-  const test = each.test
+type TestProps = { test: Significance; holm: number | null; bonferroni: number | null; report: Report }
+
+/** One test of a pair: its method, its p-value with the corrections, and what it asks. */
+function Test({ test, holm, bonferroni, report }: TestProps) {
   const counts = Object.entries(test.detail ?? {}).map(([name, value]) => `${COUNT_NAMES[name] ?? name} ${Number(value.toFixed(2))}`)
-  const holm = each.p_holm ?? null
   return (
     <>
       <p>{test.method}</p>
       {typeof test.p_value !== 'number' ? <Missing reason={test.reason} /> : (
         <p className="font-mono">
           p = {pValue(test.p_value)}
-          {holm !== null && typeof each.p_bonferroni === 'number' && (
+          {holm !== null && bonferroni !== null && (
             <span className="text-muted">
-              {' '}· Holm {pValue(holm)} · Bonferroni {pValue(each.p_bonferroni)} over the {plural(report.family, 'comparison')} of this report
+              {' '}· Holm {pValue(holm)} · Bonferroni {pValue(bonferroni)} over the {plural(report.family, 'comparison')} of this report
             </span>
           )}
         </p>
@@ -98,7 +102,14 @@ function Pair({ each, labels, report }: PairProps) {
       </h3>
       <dl className="border-b border-line">
         <Row term="Difference, A minus B"><Difference each={each} level={`${Math.round(report.level * 100)}%`} /></Row>
-        <Row term="Test"><Test each={each} report={report} /></Row>
+        <Row term={each.task_level ? 'Test on these tasks' : 'Test'}>
+          <Test test={each.test} holm={each.p_holm ?? null} bonferroni={each.p_bonferroni ?? null} report={report} />
+        </Row>
+        {each.task_level && (
+          <Row term="Test for tasks like these">
+            <Test test={each.task_level} holm={each.task_level_p_holm ?? null} bonferroni={each.task_level_p_bonferroni ?? null} report={report} />
+          </Row>
+        )}
         <Row term="Tasks compared">
           <p>
             <span className="font-mono">{each.tasks}</span>

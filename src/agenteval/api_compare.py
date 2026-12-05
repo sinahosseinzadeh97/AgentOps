@@ -49,6 +49,7 @@ class RunRow(BaseModel):
     dataset_name: str
     dataset_version: int
     attempts_per_task: int
+    split: str | None = Field(description="development or held-out; null when the run covers every task.")
     created_at: datetime
 
 
@@ -65,6 +66,7 @@ def _run_row(run: Run) -> RunRow:
         dataset_name=experiment.dataset_version.name,
         dataset_version=experiment.dataset_version.version,
         attempts_per_task=experiment.attempts_per_task,
+        split=experiment.split,
         created_at=experiment.created_at,
     )
 

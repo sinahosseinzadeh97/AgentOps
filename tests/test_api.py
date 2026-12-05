@@ -37,7 +37,7 @@ def test_health_and_readiness_report_what_they_checked() -> None:
 
 def test_lists_are_paginated_and_bounded(agents: Agents) -> None:
     page = client.get("/agents", params={"limit": 2, "offset": 1}).json()
-    assert (len(page["items"]), page["total"], page["limit"], page["offset"]) == (2, 5, 2, 1)
+    assert (len(page["items"]), page["total"], page["limit"], page["offset"]) == (2, 6, 2, 1)
     assert client.get("/agents", params={"limit": 0}).status_code == 422
     assert client.get("/agents", params={"limit": 201}).status_code == 422
 

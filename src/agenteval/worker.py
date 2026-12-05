@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from agenteval import evidence as evidence_store
-from agenteval.agents import TASK_PREFIX
+from agenteval.agents import BUNDLE_MARK, TASK_PREFIX
 from agenteval.config import Settings, get_settings
 from agenteval.db import get_engine, session_scope
 from agenteval.evidence import Evidence
@@ -67,15 +67,38 @@ def _resolve(task_dir: Path, value: Any) -> Any:
     return str(path)
 
 
-def build_spec(attempt: Attempt, try_no: int) -> TrialSpec:
+def write_instructions(settings: Settings, attempt: Attempt, try_no: int) -> Path | None:
+    """The run's instruction bundle as a file for this try, or None when the run has none.
+
+    Written byte for byte from the stored row into the jobs folder, which no container mounts; the agent
+    copies it into its trial. The host writes this text and never reads it: it is not ours to interpret.
+    """
+    bundle = attempt.run.instruction_bundle
+    if bundle is None:
+        return None
+    settings.jobs_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.jobs_dir / f"{job_name(attempt.id, try_no)}.instructions.md"
+    path.write_bytes(bundle.content.encode("utf-8"))
+    return path
+
+
+def build_spec(attempt: Attempt, try_no: int, instructions: Path | None = None) -> TrialSpec:
+    """How to run this try. `instructions` is the run's bundle as a file, for an agent that takes one."""
     task_dir = Path(attempt.task_version.path)
     agent = attempt.run.agent_config
+    kwargs = {}
+    for key, value in agent.kwargs.items():
+        if value == BUNDLE_MARK:
+            if instructions is not None:
+                kwargs[key] = str(instructions)
+            continue  # a run without a bundle: the agent works without an instruction file
+        kwargs[key] = _resolve(task_dir, value)
     return TrialSpec(
         task_dir=task_dir,
         job_name=job_name(attempt.id, try_no),
         agent=agent.harbor_agent,
         model=agent.model,
-        agent_kwargs={key: _resolve(task_dir, value) for key, value in agent.kwargs.items()},
+        agent_kwargs=kwargs,
         needs_network=agent.needs_network,
     )
 
@@ -288,7 +311,8 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
         spec = None
         if problem is None:
             try:
-                spec = build_spec(attempt, job.try_no)
+                instructions = write_instructions(runner.settings, attempt, job.try_no)
+                spec = build_spec(attempt, job.try_no, instructions)
             except ValueError as invalid:
                 problem = str(invalid)
         started = try_transition(

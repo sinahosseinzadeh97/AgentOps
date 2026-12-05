@@ -97,6 +97,11 @@ class Comparison:
     minimum_detectable_effect: stats.Estimate
     p_holm: float | None = None
     p_bonferroni: float | None = None
+    # With repeated attempts: the sign-flip test on the per-task differences, which asks about tasks like
+    # these where CMH asks about these tasks. None with one attempt per task, where `test` already does.
+    task_level: stats.Significance | None = None
+    task_level_p_holm: float | None = None
+    task_level_p_bonferroni: float | None = None
 
 
 @dataclass(frozen=True)
@@ -153,7 +158,8 @@ def pair(a: Side, b: Side, attempts_per_task: int, seed: int) -> Comparison:
     """Compare two runs task by task, on the tasks both have a decided attempt on.
 
     With one attempt per task the test is McNemar's; with repeated attempts it is Cochran-Mantel-Haenszel,
-    one stratum per task. A task either run has no decided attempt on is left out and counted, with why.
+    one stratum per task, with the sign-flip test on the per-task differences beside it. A task either run
+    has no decided attempt on is left out and counted, with why.
     """
     paired: list[tuple[int, int, int, int]] = []  # per task: A's met and decided attempts, then B's
     reasons: Counter[str] = Counter()
@@ -175,10 +181,12 @@ def pair(a: Side, b: Side, attempts_per_task: int, seed: int) -> Comparison:
     rates_b = [met / decided for _, _, met, decided in paired]
     differences = [one - other for one, other in zip(rates_a, rates_b, strict=True)]
     difference = stats.bootstrap_mean(differences, seed=seed)
+    task_level = None
     if attempts_per_task == 1:
         test = stats.mcnemar([met == 1 for met, _, _, _ in paired], [met == 1 for _, _, met, _ in paired])
     else:
         test = stats.cmh([(am, ad - am, bm, bd - bm) for am, ad, bm, bd in paired])
+        task_level = stats.sign_flip(differences, seed=seed)
     return Comparison(
         a=a.run_id,
         b=b.run_id,
@@ -190,6 +198,7 @@ def pair(a: Side, b: Side, attempts_per_task: int, seed: int) -> Comparison:
         difference=replace(difference, method=f"A's rate minus B's on each task; {difference.method}"),
         test=test,
         minimum_detectable_effect=stats.minimum_detectable_effect(differences),
+        task_level=task_level,
     )
 
 
@@ -267,6 +276,13 @@ def check_comparable(runs: Sequence[Run]) -> None:
                 "different_attempt_budget",
                 f"{one} has {_budget(budgets[0])} and {other} has {_budget(budgets[1])}: "
                 "runs are compared only with the same attempt budget",
+            )
+        splits = first.experiment.split, second.experiment.split
+        if splits[0] != splits[1]:
+            names = [split or "every task" for split in splits]
+            raise ExperimentError(
+                "different_split",
+                f"{one} ran on {names[0]} and {other} on {names[1]}: runs are compared only on the same tasks",
             )
         kinds = first.agent_config.kind, second.agent_config.kind
         if (kinds[0] == "real") != (kinds[1] == "real"):
@@ -384,18 +400,34 @@ def _summary(
     )
 
 
+def _adjusted(tests: Sequence[stats.Significance | None]) -> list[tuple[float | None, float | None]]:
+    """Holm's and Bonferroni's adjusted p-value of each test of one family, or none for a test without one."""
+    adjusted = stats.adjust([1.0 if test is None or test.p_value is None else test.p_value for test in tests])
+    return [
+        (None, None)
+        if test is None or test.p_value is None
+        else (adjusted["holm"][index], adjusted["bonferroni"][index])
+        for index, test in enumerate(tests)
+    ]
+
+
 def _corrected(comparisons: Sequence[Comparison]) -> list[Comparison]:
-    """Holm's and Bonferroni's corrections over every comparison of the report.
+    """Holm's and Bonferroni's corrections over every comparison of the report, for each of its tests.
 
     The family is the pairs that were asked for, not the pairs that could be tested: one without a p-value
     counts as one that found nothing (p = 1), and gets no adjusted value of its own. A family that shrank
     with the data would make the correction depend on the outcomes.
     """
-    adjusted = stats.adjust([1.0 if each.test.p_value is None else each.test.p_value for each in comparisons])
+    main = _adjusted([each.test for each in comparisons])
+    task_level = _adjusted([each.task_level for each in comparisons])
     return [
-        each
-        if each.test.p_value is None
-        else replace(each, p_holm=adjusted["holm"][index], p_bonferroni=adjusted["bonferroni"][index])
+        replace(
+            each,
+            p_holm=main[index][0],
+            p_bonferroni=main[index][1],
+            task_level_p_holm=task_level[index][0],
+            task_level_p_bonferroni=task_level[index][1],
+        )
         for index, each in enumerate(comparisons)
     ]
 
@@ -425,7 +457,13 @@ def _methods(budget: int) -> dict[str, str]:
             "cmh": "Repeated attempts: the Cochran-Mantel-Haenszel test with one stratum per task, no continuity "
             f"correction, answered only when the Mantel-Fleiss criterion exceeds {stats.MANTEL_FLEISS:g}. It takes "
             "the tasks as given and each attempt as an independent try: it asks whether the agents differ on "
-            "these tasks, not whether a difference would hold on others."
+            "these tasks, not whether a difference would hold on others.",
+            "task_level": "Beside it, a sign-flip permutation test on the per-task differences, which takes the "
+            "tasks as the sample: it asks whether the mean difference could come from differences that fall either "
+            f"way by chance. Exact while every assignment of signs can be counted (up to {stats.RESAMPLES}), drawn "
+            "with the report's seed beyond that. Attempts on one task enter once, as its rate, so copies of a "
+            "deterministic agent's attempt add nothing. The two can disagree: agents that differ task by task "
+            "without differing on average are different for CMH and not for this test.",
         }
     )
     return {
@@ -435,8 +473,8 @@ def _methods(budget: int) -> dict[str, str]:
         "decided attempt on, with a percentile bootstrap interval that resamples whole tasks. Under "
         f"{stats.FEW_TASKS} tasks that interval is too narrow, and it is never the test.",
         **test,
-        "corrections": "Holm's and Bonferroni's corrections over every comparison of this report. A comparison "
-        "without a p-value counts in the family as one that found nothing.",
+        "corrections": "Holm's and Bonferroni's corrections over every comparison of this report, for each test "
+        "separately. A comparison without a p-value counts in the family as one that found nothing.",
         "pass_k": "pass@k is the chance that at least one of k attempts meets the outcome, pass^k that all k do: "
         "unbiased estimates on each task, averaged over tasks, with a bootstrap interval that resamples tasks.",
         "minimum_detectable_effect": "An approximation of the smallest true difference a sample like this one "
@@ -467,8 +505,8 @@ def _caveats(runs: Sequence[Run], dataset: DatasetVersion, budget: int) -> list[
         )
     elif any(run.agent_config.kind != "real" for run in runs):
         caveats.append(
-            "Repeated attempts of a deterministic agent are copies of one attempt. The test counts them as "
-            "independent tries, so its p-value overstates what these runs show."
+            "Repeated attempts of a deterministic agent are copies of one attempt. CMH counts them as "
+            "independent tries, so its p-value overstates what these runs show; the task-level test does not."
         )
     caveats.append(
         f"The {len(dataset.members)} tasks are treated as a sample of the tasks one cares about. "

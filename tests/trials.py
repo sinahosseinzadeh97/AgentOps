@@ -24,6 +24,7 @@ from agenteval.models import AgentConfig, Attempt, DatasetVersion, Experiment, J
 from agenteval.queue import claim
 from agenteval.states import transition
 from agenteval.worker import record
+from harbor_ext import instructed_decide
 
 DEMO_POLICY = get_settings().repo_root / "demo/policies/ledgerly.toml"
 START_COMMIT = "06bac667477da050e2e2536cf36e827ff33ee5fb"
@@ -220,3 +221,47 @@ def mixed_outcomes(session: Session, bench: DatasetVersion, agents: dict[str, Ag
     chosen = [agents[name] for name in ("oracle", "fixture-wrong-fix", "nop")]
     seconds = {"oracle": 30.0, "fixture-wrong-fix": 10.0, "nop": 20.0}
     return graded_experiment(session, bench, chosen, "full", verdict, seconds=seconds)
+
+
+Rewards = dict[str, float] | None
+
+
+def simulated_rewards(attempt: Attempt) -> dict[str, float]:
+    """What the instructed simulated agent scores on this attempt, without a container.
+
+    The run's instruction bundle names one of the task's controls, read by the same function the agent
+    runs in its container, and the control's own `expect` says what the verifier gives it. The real
+    thing is measured in tests/test_e2e_optimization.py.
+    """
+    task, bundle = attempt.task_version, attempt.run.instruction_bundle
+    variant = instructed_decide.choose(bundle.content if bundle else "", task.task_key)
+    rewards = {evaluator["id"]: 1.0 for evaluator in task.evaluators}
+    if variant in (None, instructed_decide.NO_CHANGE):
+        return {**rewards, task.primary_evaluator: 0.0}
+    controls = json.loads((Path(task.path) / "controls/controls.json").read_text())["controls"]
+    expect = next(control["expect"] for control in controls if control["id"] == variant)
+    return {**rewards, **{name: float(score) for name, score in expect.items()}}
+
+
+def run_queued(
+    session: Session,
+    rewards: Callable[[Attempt], Rewards] = simulated_rewards,
+    cost: Callable[[Attempt], Decimal | None] = lambda _: None,
+) -> int:
+    """Record every queued job as the worker records a trial, without a container. Returns how many.
+
+    `rewards` returning None is a trial that left no verdict (an infrastructure failure).
+    """
+    done = 0
+    while (job := claim(session)) is not None:
+        attempt = job.attempt
+        transition(session, Attempt, attempt.id, "running", started_at=datetime.now(UTC))
+        scores = rewards(attempt)
+        if scores is None:
+            record(session, job.id, TrialOutcome(), retry=False)
+        else:
+            record(session, job.id, TrialOutcome(rewards=scores, cost_usd=cost(attempt)))
+        done += 1
+    session.commit()
+    session.expire_all()
+    return done

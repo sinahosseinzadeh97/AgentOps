@@ -14,6 +14,16 @@ const STATE_TONE: Record<string, string> = {
   'spec error': 'border-bad/50 text-bad',
   'not built': 'border-line text-muted',
   built: 'border-ok/50 text-ok',
+  proposed: 'border-line text-muted',
+  approved: 'border-line text-ink',
+  evaluating: 'border-warn/50 text-warn',
+  accepted: 'border-ok/50 text-ok',
+  rejected: 'border-bad/50 text-bad',
+  inconclusive: 'border-warn/50 text-warn',
+  rolled_back: 'border-line text-dim',
+  sealed: 'border-line text-dim',
+  not_run: 'border-warn/50 text-warn',
+  available: 'border-ok/50 text-ok',
 }
 
 type StateBadgeProps = { state: string }
@@ -28,6 +38,11 @@ export function StateBadge({ state }: StateBadgeProps) {
       {state.replace('_', ' ')}
     </span>
   )
+}
+
+/** A short label that marks a value as needing care: a rule that refused, a caveat, a count of looks. */
+export function Flag({ children }: { children: ReactNode }) {
+  return <span className="rounded-sm border border-warn/50 px-1.5 font-mono text-[11px] text-warn">{children}</span>
 }
 
 type UnavailableProps = { reason: string }

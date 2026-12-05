@@ -128,6 +128,7 @@ class Experiment(Base):
     name: Mapped[str]
     dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_version.id"))
     attempts_per_task: Mapped[int]
+    split: Mapped[str | None]  # None: every task. Otherwise only that split's tasks; never changes
     state: Mapped[str] = mapped_column(default="draft")
     created_at: Mapped[datetime] = _created()
     started_at: Mapped[datetime | None]
@@ -136,15 +137,30 @@ class Experiment(Base):
     runs: Mapped[list[Run]] = relationship(cascade="all, delete-orphan", back_populates="experiment")
 
 
+class InstructionBundle(Base):
+    """The instruction file an agent run is given, at one content. Rows never change (database trigger)."""
+
+    __tablename__ = "instruction_bundle"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    version: Mapped[int]
+    content: Mapped[str] = mapped_column(deferred=True)  # up to 64 KiB: loaded only where the text is needed
+    sha256: Mapped[str]
+    size_bytes: Mapped[int]
+    created_at: Mapped[datetime] = _created()
+
+
 class Run(Base):
-    """One agent configuration within an experiment."""
+    """One agent configuration within an experiment, with the instruction bundle it was given, if any."""
 
     __tablename__ = "run"
     id: Mapped[uuid.UUID] = _pk()
     experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment.id"))
     agent_config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_config.id"))
+    instruction_bundle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("instruction_bundle.id"))
     experiment: Mapped[Experiment] = relationship(back_populates="runs")
     agent_config: Mapped[AgentConfig] = relationship()
+    instruction_bundle: Mapped[InstructionBundle | None] = relationship()
     attempts: Mapped[list[Attempt]] = relationship(cascade="all, delete-orphan", back_populates="run")
 
 
@@ -295,4 +311,100 @@ class AttemptEvent(Base):
     try_no: Mapped[int]
     event: Mapped[str]
     at: Mapped[datetime]
+    created_at: Mapped[datetime] = _created()
+
+
+class OptimizationSession(Base):
+    """One loop improving one agent's instruction file on one frozen dataset version. Its limits never change."""
+
+    __tablename__ = "optimization_session"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str]
+    agent_config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_config.id"))
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_version.id"))
+    attempts_per_task: Mapped[int]
+    max_iterations: Mapped[int]
+    attempt_budget: Mapped[int]
+    cost_budget_usd: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))  # None: no cost budget
+    champion_candidate_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("optimization_candidate.id", use_alter=True)
+    )
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+    agent_config: Mapped[AgentConfig] = relationship()
+    dataset_version: Mapped[DatasetVersion] = relationship()
+    candidates: Mapped[list[OptimizationCandidate]] = relationship(
+        order_by="OptimizationCandidate.seq", foreign_keys="OptimizationCandidate.session_id"
+    )
+    champion_changes: Mapped[list[ChampionChange]] = relationship(order_by="ChampionChange.id")
+    holdout_evaluations: Mapped[list[HoldoutEvaluation]] = relationship(order_by="HoldoutEvaluation.id")
+    ledger: Mapped[list[LedgerEntry]] = relationship(order_by="LedgerEntry.id")
+
+
+class OptimizationCandidate(Base):
+    """A proposed instruction bundle. `seq` 0 is the baseline. Never deleted; its decision never changes."""
+
+    __tablename__ = "optimization_candidate"
+    id: Mapped[uuid.UUID] = _pk()
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_session.id"))
+    seq: Mapped[int]
+    bundle_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instruction_bundle.id"))
+    source: Mapped[str]
+    state: Mapped[str] = mapped_column(default="proposed")
+    note: Mapped[str] = mapped_column(default="")
+    proposed_by: Mapped[str]
+    approved_by: Mapped[str | None]
+    approved_at: Mapped[datetime | None]
+    parent_candidate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("optimization_candidate.id"))
+    dev_experiment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("experiment.id"))
+    decision: Mapped[dict[str, Any] | None]
+    decided_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+    bundle: Mapped[InstructionBundle] = relationship()
+    dev_experiment: Mapped[Experiment | None] = relationship()
+
+
+class ChampionChange(Base):
+    """That a candidate became champion, and why. Append-only: the last row of a session is its champion."""
+
+    __tablename__ = "champion_change"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_session.id"))
+    candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_candidate.id"))
+    cause: Mapped[str]
+    actor: Mapped[str]
+    reason: Mapped[str] = mapped_column(default="")
+    created_at: Mapped[datetime] = _created()
+
+
+class HoldoutEvaluation(Base):
+    """That a session ran the held-out tasks for an accepted candidate. Append-only; the database numbers it."""
+
+    __tablename__ = "holdout_evaluation"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_session.id"))
+    candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_candidate.id"))
+    experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment.id"))
+    look: Mapped[int] = mapped_column(default=0)  # set by the database: the nth look of the session
+    created_at: Mapped[datetime] = _created()
+    experiment: Mapped[Experiment] = relationship()
+
+
+class LedgerEntry(Base):
+    """Trials a session queued (`reserved`) or what they turned out to cost (`settled`). Append-only.
+
+    A settled entry's `cost_usd` is None when no trial recorded a cost: unavailable, never zero.
+    """
+
+    __tablename__ = "ledger_entry"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_session.id"))
+    candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("optimization_candidate.id"))
+    experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment.id"))
+    kind: Mapped[str]
+    purpose: Mapped[str]
+    attempts: Mapped[int]
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    unrecorded: Mapped[int | None]
+    note: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = _created()
