@@ -1,0 +1,4 @@
+2026-03-20T11:45:00+00:00
+Add the heading a release gets in CHANGELOG.md
+
+Keep a Changelog style: the version without its v, then the day.

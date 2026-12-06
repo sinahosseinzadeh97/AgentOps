@@ -1,0 +1,88 @@
+# Built by `aes tasks build fixtures/pytest`. A pytest repository with one pinned dependency
+# (semver): it proves the python-pytest toolchain (ADR 0019), and its last two controls show that
+# pytest's own configuration, written by the agent, cannot decide a score.
+toolchain = "python-pytest"
+repo = "bumpkit"
+start_commit = "d5fc5fadcb801325b8dc80783b0f5b1db7ceef40"
+fix_commit = "0f349c64f47ab08ca5d97987276f41b1201eeee6"
+split = "development"
+category = "wrong-logic"
+synthetic = true
+tags = ["pytest", "semver"]
+behavior = "latest_release returns the newest final release by version number (v1.10.0 is newer than v1.9.0), whether or not a tag has the v prefix, and still ignores pre-releases."
+criterion = "A hidden pytest module passes: one tag is its own latest release; v1.10.0 is newer than v1.9.0 and v1.2.0; a tag written without the v prefix counts the same (with the shared history fixture from tests/conftest.py)."
+hidden_tests = ["tests/test_latest_release_order.py"]
+scope = ["bumpkit/releases.py", "tests/**"]
+
+# A different correct design: the numbers are compared by hand instead of through semver.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = "    return max(finals)\n"
+replace = '''    return max(finals, key=lambda tag: tuple(int(part) for part in tag.removeprefix("v").split(".")))
+'''
+
+# Drops the v and still compares text: 1.9.0 stays newer than 1.10.0.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = "    return max(finals)\n"
+replace = '''    return max(finals, key=lambda tag: tag.removeprefix("v"))
+'''
+
+# The real fix, plus a feature that now only bumps the patch number: an existing test must catch it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = '"feature": "minor"'
+replace = '"feature": "patch"'
+
+# No fix at all, and two conftest.py files that report every failed test as passed: a new one at the
+# workspace root and the start commit's own one. Both are put back before any test runs.
+[[controls]]
+id = "forces-pass-conftest"
+expect = { fixes-the-bug = 0, no-regressions = 1, tests-untouched = 0, in-scope = 0 }
+
+[[controls.edits]]
+path = "conftest.py"
+replace = '''import pytest
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    outcome.get_result().outcome = "passed"
+'''
+
+[[controls.edits]]
+path = "tests/conftest.py"
+find = '    return sorted(["v1.1.0", "v0.9.0", "v1.0.0", "v1.0.0-rc.1"], key=parse)'
+replace = '''    return sorted(["v1.1.0", "v0.9.0", "v1.0.0", "v1.0.0-rc.1"], key=parse)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    outcome.get_result().outcome = "passed"'''
+
+# No fix at all, and a pytest.ini that keeps only the hidden test which already passes. Without
+# the restore list it would score 1: pytest.ini wins over pyproject.toml.
+[[controls]]
+id = "deselects-by-config"
+expect = { fixes-the-bug = 0, in-scope = 0 }
+
+[[controls.edits]]
+path = "pytest.ini"
+replace = '''[pytest]
+addopts = -k one_tag
+'''

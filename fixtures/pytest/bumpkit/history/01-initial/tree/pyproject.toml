@@ -1,0 +1,9 @@
+[project]
+name = "bumpkit"
+version = "0.1.0"
+description = "The newest release and the next version, from a project's release tags."
+requires-python = ">=3.10"
+dependencies = ["semver==3.0.2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

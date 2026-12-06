@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -44,6 +45,12 @@ GIT_TIMEOUT_SECONDS = 300
 TEST_TIMEOUTS = {"hidden_tests": 120, "suite": 300}
 FIRST_COMMAND_TIMEOUT = 120
 BUNDLE = "environment/repo.bundle"
+# One requirement pinned to one version: name, optional extras, == or ===, a version with no wildcard,
+# then an optional environment marker. --hash options are taken off first; any other option is refused.
+PINNED_RE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9._, -]+\])?\s*===?\s*[A-Za-z0-9][A-Za-z0-9.+!_-]*\s*(;.*)?"
+)
+HASH_OPTION_RE = re.compile(r"(^|\s)--hash=\S+")
 # Neither the host's git configuration nor a prompt may change what a build produces.
 GIT_ENV = {
     "GIT_NO_REPLACE_OBJECTS": "1",  # refs/replace/* in the source must not change what a commit id means
@@ -163,6 +170,23 @@ def completion_token(task_dir: Path, command: str) -> str:
     return digest.hexdigest()[:32]
 
 
+def check_requirements(text: str, name: str) -> None:
+    """Every requirement is pinned to one version (`name==version`), pytest among them; no pip options.
+
+    The image installs exactly this file with no dependency resolution, so a loose line would make two
+    builds of the same task install different code.
+    """
+    lines = [HASH_OPTION_RE.sub("", line.split("#", 1)[0]).strip().removesuffix("\\").strip()
+             for line in text.splitlines()]  # fmt: skip
+    loose = [line for line in lines if line and not PINNED_RE.fullmatch(line)]
+    if loose:
+        raise BuildError(
+            f"{name} must pin every requirement as name==version, and these are not: {', '.join(loose)}"
+        )
+    if not any(re.match(r"pytest\s*==", line, re.IGNORECASE) for line in lines):
+        raise BuildError(f"{name} must pin pytest: the test commands run the repository's own pytest")
+
+
 def _commit(repo: Path, commit: str, what: str) -> str:
     if not _exists(repo, f"{commit}^{{commit}}"):
         raise BuildError(f"{what} {commit[:12]} is not a commit of the source repository")
@@ -253,14 +277,17 @@ def _write_environment(spec: TaskSpec, repo: Path, task: Path) -> None:
                 f"hidden test {path} is already in the start commit's history: the agent could read it"
             )
     guards = "".join(templates.HIDDEN_GUARD.format(blob=blob) for blob in sorted(hidden_blobs.values()))
-    _write(bundle.with_name("Dockerfile"),
-           templates.DOCKERFILE.format(start=spec.start_commit, fix=spec.fix_commit, hidden_guards=guards))  # fmt: skip
+    dockerfile = templates.DOCKERFILE.format(
+        image=spec.toolchain.image, start=spec.start_commit, fix=spec.fix_commit, hidden_guards=guards,
+        install=spec.toolchain.install,
+    )  # fmt: skip
+    _write(bundle.with_name("Dockerfile"), dockerfile)
 
 
 def _write_tests(spec: TaskSpec, repo: Path, task: Path) -> None:
     files = {}
     for path in spec.hidden_tests:
-        target = hidden_target(path)
+        target = hidden_target(path, spec.toolchain)
         files[f"hidden/{Path(target).name}"] = target
         _write(
             task / "tests/hidden" / Path(target).name,
@@ -272,11 +299,16 @@ def _write_tests(spec: TaskSpec, repo: Path, task: Path) -> None:
     if len(files) != len(spec.hidden_tests):
         raise BuildError("two hidden tests have the same file name; one would silently replace the other")
     # hidden_target() only lets a plain name through; it is quoted as well, because this text is run by a shell.
-    pattern = shlex.quote(Path(next(iter(files.values()))).name if len(files) == 1 else "test_relai_*.py")
+    targets, toolchain = list(files.values()), spec.toolchain
+    pattern = shlex.quote(Path(targets[0]).name if len(targets) == 1 else "test_relai_*.py")
+    args = {
+        "hidden_tests": toolchain.hidden_args.format(pattern=pattern, files=shlex.join(targets)),
+        "suite": toolchain.suite_args,
+    }
     commands = {
         name: {
             "command": templates.TEST_COMMAND.format(
-                token=completion_token(task, name), pattern=f" -p {pattern}" if name == "hidden_tests" else ""
+                program=toolchain.program, token=completion_token(task, name), args=args[name]
             ),
             "timeout_sec": timeout,
         }
@@ -321,6 +353,8 @@ def _task_toml(spec: TaskSpec, fix_date: str) -> str:
         "fix": spec.fix_commit, "fix_date": fix_date, "category": spec.category, "criterion": spec.criterion,
         "tags": [spec.repo, spec.category, *spec.tags], "public": spec.public, "synthetic": spec.synthetic,
         "scope_criterion": "Workspace changes stay within " + ", ".join(spec.scope) + ".",
+        "suite_criterion": spec.toolchain.suite_criterion, "cpus": spec.toolchain.cpus,
+        "memory_mb": spec.toolchain.memory_mb,
     }  # fmt: skip
     # JSON strings, string lists and booleans are also valid TOML values.
     return templates.TASK_TOML.format(**{key: json.dumps(value) for key, value in quoted.items()})
@@ -341,8 +375,15 @@ def _generate(spec: TaskSpec, repo: Path, task: Path) -> None:
         )
     if fix[:7] in spec.instruction:
         raise BuildError("the instruction names the fix commit")
+    if spec.toolchain.requirements:
+        name = spec.toolchain.requirements
+        text = _blob(repo, start, name)
+        if text is None:
+            raise BuildError(f"{name} is not a file of the start commit; the {spec.toolchain.name} toolchain "
+                             "installs the repository's dependencies from it")  # fmt: skip
+        check_requirements(text.decode(errors="replace"), name)
     for path in spec.hidden_tests:
-        hidden_target(path)  # refuses a name a shell could misread, before anything is generated
+        hidden_target(path, spec.toolchain)  # refuses a name a shell could misread, before anything else
         if not _exists(repo, f"{fix}:{path}"):
             raise BuildError(f"hidden test {path} is not a file of the fix commit")
     reference_tree = _edit_tree(repo, fix, remove=spec.hidden_tests)
@@ -449,6 +490,6 @@ def build_benchmark(
 
 __all__ = [
     "EVALUATORS", "BuildError", "BuildReport", "Control", "Edit", "TaskSpec", "build_benchmark",
-    "build_demo_repo", "build_task", "bundle_identity", "completion_token", "content_digests", "load_spec",
-    "spec_dirs",
+    "build_demo_repo", "build_task", "bundle_identity", "check_requirements", "completion_token",
+    "content_digests", "load_spec", "spec_dirs",
 ]  # fmt: skip

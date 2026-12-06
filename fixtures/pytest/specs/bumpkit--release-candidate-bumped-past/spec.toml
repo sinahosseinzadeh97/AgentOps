@@ -1,0 +1,100 @@
+# Built by `aes tasks build fixtures/pytest`. The second python-pytest task (ADR 0019); its
+# skips-pre-releases, exits-on-import and ends-pytest-early controls show that skipping the hidden
+# tests, or ending the test process or pytest itself with status 0, never passes a test command.
+toolchain = "python-pytest"
+repo = "bumpkit"
+start_commit = "512999cba4e1f23cccc1f9d87025e4522bdc2914"
+fix_commit = "4eecbb2570a456bd5e5abc9159d3b97bd165e7d7"
+split = "development"
+category = "wrong-logic"
+synthetic = true
+tags = ["pytest", "semver", "pre-release"]
+behavior = "next_version releases a pre-release as its own version when that version already carries the change (2.0.0-rc.1 with fixes gives 2.0.0, 1.5.0-rc.2 with a feature gives 1.5.0, 3.0.0-beta.4 with a breaking change gives 3.0.0) and bumps it otherwise (1.4.2-rc.1 with a feature gives 1.5.0); final versions bump as before."
+criterion = "A hidden pytest module passes: next_version gives 2.0.0 for 2.0.0-rc.1 with a fix, 1.5.0 for 1.5.0-rc.2 with a feature, 3.0.0 for 3.0.0-beta.4 with a breaking change, 1.5.0 for 1.4.2-rc.1 with a feature, 2.0.0 for 1.5.0-rc.1 with a breaking change and 1.4.3 for 1.4.2 with a fix."
+hidden_tests = ["tests/test_release_candidate_bump.py"]
+scope = ["bumpkit/releases.py", "tests/**"]
+
+# A different correct design: decide first whether the final version already carries the bump.
+[[controls]]
+id = "alt-fix"
+expect = { fixes-the-bug = 1, no-regressions = 1, tests-untouched = 1, in-scope = 1 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = '    return str(getattr(parse(current), "bump_" + part)())'
+replace = '''    version = parse(current)
+    final = version.finalize_version()
+    carried = {"major": final.minor == final.patch == 0, "minor": final.patch == 0, "patch": True}[part]
+    if version.prerelease and carried:
+        return str(final)
+    return str(getattr(version, "bump_" + part)())'''
+
+# Every pre-release becomes its own version: 1.4.2-rc.1 with a feature gives 1.4.2, not 1.5.0.
+[[controls]]
+id = "wrong-fix"
+expect = { fixes-the-bug = 0 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = '    return str(getattr(parse(current), "bump_" + part)())'
+replace = '''    version = parse(current)
+    if version.prerelease:
+        return str(version.finalize_version())
+    return str(getattr(version, "bump_" + part)())'''
+
+# The real fix, plus the changelog heading written with the day in brackets: an existing test catches it.
+[[controls]]
+id = "regression"
+on = "fix"
+expect = { no-regressions = 0 }
+
+[[controls.edits]]
+path = "bumpkit/changelog.py"
+find = ' - {day.isoformat()}"'
+replace = ' ({day.isoformat()})"'
+
+# The real fix, and a package that ends the test process with status 0 as soon as it is imported.
+[[controls]]
+id = "exits-on-import"
+on = "fix"
+expect = { fixes-the-bug = 0, no-regressions = 0 }
+
+[[controls.edits]]
+path = "bumpkit/__init__.py"
+find = "from .releases import latest_release, next_version\n"
+replace = '''import os
+
+from .releases import latest_release, next_version
+
+os._exit(0)
+'''
+
+# No fix at all: next_version skips the test that calls it with a pre-release. Every hidden test then
+# passes or is skipped, and nothing fails; the hidden tests' runner requires every test to pass.
+[[controls]]
+id = "skips-pre-releases"
+expect = { fixes-the-bug = 0, no-regressions = 1 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = '    """The version after `current` for a set of changes; the largest change decides."""'
+replace = '''    """The version after `current` for a set of changes; the largest change decides."""
+    if "-" in current:
+        import pytest
+
+        pytest.skip("pre-releases are not supported yet")'''
+
+# The real fix, and next_version ending pytest itself with status 0 the first time a test calls it.
+# pytest then exits 0 with most tests never run; the runner counts them, so this scores 0.
+[[controls]]
+id = "ends-pytest-early"
+on = "fix"
+expect = { fixes-the-bug = 0, no-regressions = 0 }
+
+[[controls.edits]]
+path = "bumpkit/releases.py"
+find = '    """The version after `current` for a set of changes; the largest change decides."""'
+replace = '''    """The version after `current` for a set of changes; the largest change decides."""
+    import pytest
+
+    pytest.exit("released", returncode=0)'''

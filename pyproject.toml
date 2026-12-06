@@ -35,4 +35,4 @@ markers = ["docker: runs real Harbor trials in Docker (slow)"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["third_party", "demo", ".tools", ".work"]
+extend-exclude = ["third_party", "demo", "fixtures", ".tools", ".work"]

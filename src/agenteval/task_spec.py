@@ -17,11 +17,11 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from agenteval.task_templates import FIRST_COMMAND
+from agenteval.task_templates import DEFAULT_TOOLCHAIN, TOOLCHAINS, Toolchain
 
 ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
 SHA_RE = re.compile(r"[0-9a-f]{40}")
-HIDDEN_NAME_RE = re.compile(r"[A-Za-z0-9_-]+\.py")
+HIDDEN_STEM_RE = re.compile(r"[A-Za-z0-9_-]+")
 EVALUATORS = ("fixes-the-bug", "no-regressions", "tests-untouched", "in-scope")
 SPLITS = ("development", "held-out")
 CATEGORIES = (
@@ -43,7 +43,8 @@ DEFAULTS: Mapping[str, Any] = {
     "request": "symptom",
     "public": False,
     "synthetic": False,
-    "first_command": FIRST_COMMAND,
+    "toolchain": DEFAULT_TOOLCHAIN,
+    "first_command": None,  # the toolchain's
 }
 REQUIRED = ("repo", "start_commit", "fix_commit", "split", "category", "behavior", "criterion",
             "hidden_tests", "scope", "controls")  # fmt: skip
@@ -95,18 +96,19 @@ class TaskSpec:
     scope: tuple[str, ...]
     first_command: str
     controls: tuple[Control, ...]
+    toolchain: Toolchain
 
 
-def hidden_target(path: str) -> str:
+def hidden_target(path: str, toolchain: Toolchain) -> str:
     """Where a hidden test is installed: beside the original, renamed so it cannot collide with a repository file.
 
     The file name becomes part of a shell command the verifier runs as root, so it may hold
     nothing a shell could read as anything but a name.
     """
-    original = PurePosixPath(path)
-    if not HIDDEN_NAME_RE.fullmatch(original.name):
+    original, suffix = PurePosixPath(path), toolchain.hidden_suffix
+    if not (original.name.endswith(suffix) and HIDDEN_STEM_RE.fullmatch(original.name.removesuffix(suffix))):
         raise BuildError(
-            f"hidden test {path}: the file name may hold only letters, digits, '_' and '-', and must end in .py"
+            f"hidden test {path}: the file name may hold only letters, digits, '_' and '-', and must end in {suffix}"
         )
     return str(original.with_name(HIDDEN_PREFIX + original.name.removeprefix("test_")))
 
@@ -178,17 +180,32 @@ def _control(raw: object, seen: set[str]) -> Control:
     return Control(control_id, base, tuple(_edit(edit, where) for edit in edits), dict(expect))
 
 
-def _hidden_tests(raw: Mapping[str, Any], protected: tuple[str, ...]) -> tuple[str, ...]:
+def _toolchain(raw: Mapping[str, Any]) -> Toolchain:
+    name = raw["toolchain"]
+    if not isinstance(name, str) or name not in TOOLCHAINS:
+        raise BuildError(f"toolchain must be one of {', '.join(sorted(TOOLCHAINS))}, not {name!r}")
+    return TOOLCHAINS[name]
+
+
+def _restore(raw: Mapping[str, Any], toolchain: Toolchain) -> tuple[str, ...]:
+    """The spec's own list exactly as written, then the toolchain's globs it does not already name."""
+    written = _strings(raw, "restore")
+    return written + tuple(glob for glob in toolchain.restore if glob not in written)
+
+
+def _hidden_tests(
+    raw: Mapping[str, Any], protected: tuple[str, ...], toolchain: Toolchain
+) -> tuple[str, ...]:
     hidden = tuple(_repo_path(path, "hidden_tests entry") for path in _strings(raw, "hidden_tests"))
     if not hidden or len(set(hidden)) != len(hidden):
         raise BuildError("hidden_tests must name at least one test file of the fix commit, each once")
     # Hidden tests are stored side by side under tests/hidden/, so two of them cannot share a name.
-    if len({PurePosixPath(hidden_target(path)).name for path in hidden}) != len(hidden):
+    if len({PurePosixPath(hidden_target(path, toolchain)).name for path in hidden}) != len(hidden):
         raise BuildError("two hidden_tests have the same file name; one would silently replace the other")
     for path in hidden:
         # shortcut: fnmatch lets * cross a slash, so this only catches the obvious mistake; the vendored
         # `protect` step applies the verifier's exact glob rules to the same paths later in the build.
-        if not any(fnmatchcase(hidden_target(path), glob) for glob in protected):
+        if not any(fnmatchcase(hidden_target(path, toolchain), glob) for glob in protected):
             raise BuildError(f"hidden test {path} would be installed outside the protected globs")
     return hidden
 
@@ -228,14 +245,15 @@ def _spec(task_id: str, raw: Mapping[str, Any], instruction: str) -> TaskSpec:
         raise BuildError("instruction.md is empty")
     if not isinstance(raw["controls"], list) or not raw["controls"]:
         raise BuildError("at least one control is needed")
-    protected, seen = _strings(raw, "protected"), set(BUILT_IN_CONTROLS)
+    protected, seen, toolchain = _strings(raw, "protected"), set(BUILT_IN_CONTROLS), _toolchain(raw)
+    first_command = toolchain.first_command if raw["first_command"] is None else _text(raw, "first_command")
     return TaskSpec(
         id=task_id, repo=raw["repo"], start_commit=raw["start_commit"], fix_commit=raw["fix_commit"],
         split=raw["split"], category=raw["category"], kind=_text(raw, "kind"), request=raw["request"],
         public=raw["public"], synthetic=raw["synthetic"], tags=_strings(raw, "tags"),
         behavior=_text(raw, "behavior"), criterion=_text(raw, "criterion"), instruction=instruction,
-        hidden_tests=_hidden_tests(raw, protected), protected=protected,
-        new_files_ok=_strings(raw, "new_files_ok"), restore=_strings(raw, "restore"),
-        scope=_strings(raw, "scope"), first_command=_text(raw, "first_command"),
-        controls=tuple(_control(control, seen) for control in raw["controls"]),
+        hidden_tests=_hidden_tests(raw, protected, toolchain), protected=protected,
+        new_files_ok=_strings(raw, "new_files_ok"), restore=_restore(raw, toolchain),
+        scope=_strings(raw, "scope"), first_command=first_command,
+        controls=tuple(_control(control, seen) for control in raw["controls"]), toolchain=toolchain,
     )  # fmt: skip

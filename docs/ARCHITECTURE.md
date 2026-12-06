@@ -41,12 +41,19 @@ flowchart LR
 ## How a task is made
 
 1. A person writes `demo/specs/<id>/spec.toml` and `instruction.md`: two commits, the
-   fix's test files that become hidden tests, the globs, and the control changes as edits.
+   fix's test files that become hidden tests, the globs, the control changes as edits, and
+   optionally the toolchain (ADR 0019): `python-unittest` when none is named, or
+   `python-pytest`.
 2. `aes tasks build demo` generates `demo/tasks/<id>/` in a scratch repository that only
    reads the source: a bundle of the start commit's history, the Dockerfile with its leak
    guard, the reference patch, hidden tests, the vendored verifier, test commands with
    their completion tokens, the protected snapshot, and one patch per control. It refuses
-   a leak (ADR 0006). `--check-reproducible` builds twice and compares content.
+   a leak (ADR 0006). `--check-reproducible` builds twice and compares content. The
+   toolchain decides the base image, what is installed while the image is built (for
+   pytest, the start commit's pinned `requirements.txt`; the agent's phase has no network),
+   the runner the test commands start, and which files are always put back before tests
+   run (for pytest, every `conftest.py` and pytest configuration file). The fixture
+   benchmark `fixtures/pytest/` is built the same way; its built tasks are not committed.
 3. `aes tasks validate demo` runs upstream `check_task.py`, then `controls.py` on real
    offline containers, and appends each verdict to `task_validation` for the task's digest.
 4. `aes dataset import` copies each task into `.data/tasks/<key>/<digest>/` and records a
@@ -205,6 +212,7 @@ An assessment, an override and an audit entry have no states: each is written on
 | Validation evidence is never edited | Database trigger (append-only) | `tests/test_datasets.py` |
 | A built task cannot carry the fix or a hidden test in its history | Builder, upstream `check_task.py`, Dockerfile leak guard | `tests/test_builder.py`, `tests/test_validation.py`, `tests/test_e2e_matrix.py` |
 | The same spec always builds the same content | Builder; `--check-reproducible` | `tests/test_builder.py` |
+| A test command passes only when its runner saw at least one test, every collected test finish and none fail (for pytest's hidden tests: every one pass), and printed the token last | The toolchain's runner and the shell check around it (ADR 0003, 0019); for pytest also the restore list, which puts back every `conftest.py` and pytest configuration file before a test runs | `tests/test_toolchains.py`, `tests/test_e2e_pytest_toolchain.py`, spikes S6 |
 | Nothing in an imported repository runs, and the original is not changed | `repos.py`: bare mirror, git configuration off | `tests/test_repos.py` |
 | Every task tells the reference, a different correct fix, a wrong fix and a regression apart | The tasks' controls | `tests/test_e2e_matrix.py`, `aes tasks validate` |
 | Every refusal and every unexpected failure has one error shape | Exception handlers in `api.py`, including a catch-all | `tests/test_api.py`, `tests/test_api_library.py` |
@@ -283,7 +291,7 @@ An assessment, an override and an audit entry have no states: each is written on
 | `src/agenteval/models.py`, `migrations/` | Tables; the constraints and triggers that carry the guarantees |
 | `src/agenteval/states.py` | Allowed transitions and the compare-and-set update |
 | `src/agenteval/tasks.py` | Task acceptance rules, the content-addressed store, validation evidence, freezing and verifying datasets |
-| `src/agenteval/task_spec.py`, `builder.py`, `task_templates.py` | Reading a spec, generating a task from it, and the fixed text of a generated task |
+| `src/agenteval/task_spec.py`, `builder.py`, `task_templates.py` | Reading a spec, generating a task from it, and the fixed text of a generated task, with the toolchains (ADR 0019) |
 | `src/agenteval/validation.py` | The adapter around the vendored upstream checkers: timeout, per-run folder, scoped cleanup |
 | `src/agenteval/repos.py`, `profile.py` | Read-only import into the mirror store; the pure detectors that profile a tree and rank fix candidates |
 | `src/agenteval/queue.py` | Idempotent enqueue and `SKIP LOCKED` claim |

@@ -1,0 +1,5 @@
+2026-03-02T10:00:00+00:00
+Initial bumpkit package: the newest release and the next version
+
+Reads a project's release tags with semver, finds the newest final
+release and works out the next version from the kinds of change.

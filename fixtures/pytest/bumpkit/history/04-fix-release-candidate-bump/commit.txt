@@ -1,0 +1,6 @@
+2026-04-02T09:10:00+00:00
+Release a release candidate as its own version
+
+next_version bumped a pre-release like any other version, so 2.0.0-rc.1
+with only fixes became 2.0.1 instead of 2.0.0. A pre-release already
+carries its bump when the parts below that bump are zero.

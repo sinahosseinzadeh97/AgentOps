@@ -1,0 +1,5 @@
+2026-03-09T15:20:00+00:00
+Compare release tags by version number, not as text
+
+latest_release took max() of the tags, so v1.9.0 beat v1.10.0 and a tag
+written without the v prefix lost to every tag that had one.

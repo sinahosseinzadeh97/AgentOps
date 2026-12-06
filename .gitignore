@@ -1,5 +1,7 @@
 # Generated runs, built demo repositories and trial directories
 .work/
+# Fixture benchmarks are built by the tests (and `aes tasks build fixtures/<name>`), never committed
+fixtures/*/tasks/
 # Project-local tool environments (pinned Harbor)
 .tools/
 .venv/
