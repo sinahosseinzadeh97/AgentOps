@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified against the code: 2026-12-05, after M6.
+Last verified against the code: 2026-12-06, at the cost gate (ADR 0015 and 0016).
 
 ## The pieces
 
@@ -263,8 +263,10 @@ An assessment, an override and an audit entry have no states: each is written on
 | A rubric never changes, and only its newest version is read | Database trigger, `rubrics.add_rubric`, `judging.combine` | `tests/test_judging.py` |
 | Nothing is sent to a model provider | `judges.ModelJudge.judge` raises; `judging.clear` refuses first; a guard in `tests/conftest.py` fails any test that connects off this machine | `tests/test_judging.py` |
 | No data flow without a recorded consent, and no paid call without approval; each refusal names its rule | `consent.require`, `consent.require_spend`, called by `experiments.start_experiment`, `worker.launch_problem`, `judging.clear` | `tests/test_consent.py`, `tests/test_api_judging.py` |
+| Approval to spend names an amount; no paid trial is launched once the recorded spend would pass it, or once a paid trial left its cost unknown; paid trials run one at a time and are never tried twice | `consent.require_within_cap` (from `clear_agent`), `worker.launch_problem` | `tests/test_consent.py`, `tests/test_e2e_pilot.py` |
 | A consent is revoked once, never deleted, and every grant and revocation is in the audit log | Database triggers | `tests/test_consent.py` |
 | A credential's value is in no table, no log line, no response and no command-line output | Only the variable's name is recorded; `HarborRunner.environment` hands the value to the subprocess | `tests/test_api_judging.py`, `tests/test_consent.py` |
+| An agent may run on its CLI's own login instead of a key: still one named variable, with the flag or the two hosts that login needs, and the tokens of a login file are redacted like a key | `harbor.LOGIN_FLAGS`, `harbor.LOGIN_HOSTS`, `redaction.credential_values`, `worker.launch_problem` (ADR 0016) | `tests/test_consent.py`, `tests/test_redaction.py` |
 | A registered agent cannot name code for Harbor to import | `agents.register_agent` | `tests/test_consent.py` |
 | A trial that needs the network cannot reach this machine's API | `worker.restricted_task` (Harbor's `no-network` policy); the none overlay for the rest | `tests/test_e2e_judges.py`, `spikes/host_api_reach.sh` |
 | The audit log is written by the database and cannot be edited | Triggers in migration 0005 | `tests/test_judging.py`, `tests/test_consent.py` |
@@ -292,7 +294,7 @@ An assessment, an override and an audit entry have no states: each is written on
 | `src/agenteval/judge_request.py` | What a judge is given: built from the artifact store and the task store, bounded |
 | `src/agenteval/judges.py` | The shape of a judge's answer, the simulated judges, and the model adapters that cannot send |
 | `src/agenteval/judging.py` | Asking a judge, keeping every answer, the combining rule, overrides, dry runs |
-| `src/agenteval/consent.py` | Consent to a data flow and approval to spend, and which agents need them |
+| `src/agenteval/consent.py` | Consent to a data flow, approval to spend up to an amount, and which agents need them |
 | `src/agenteval/agents.py` | Agent configurations, the built-in agents, and registering a model-backed one by the name of its credential |
 | `src/agenteval/stats.py` | The statistics, over scipy and statsmodels, among them the sign-flip test at the level of tasks: no database, and "not enough data" where a method does not apply |
 | `src/agenteval/comparison.py` | Which runs may be compared, pairing them by task, what is left out, and the report |

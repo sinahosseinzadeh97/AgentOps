@@ -18,6 +18,7 @@ a project-local environment. Python 3.12.12.
 | S5 | Does cancelling leave anything behind? | No: after SIGTERM Harbor exits and no container or network of the trial remains. |
 | S6 | Can a non-root agent fake a pass without fixing the bug? | Not with planted score files, a background writer or a fake `python3`. Exit-0 forgery **did** work until the test commands were hardened. |
 | S7 | Can a trial reach this machine's API, which has no login and serves verifier output? (measured 2026-12-05, `spikes/host_api_reach.sh`) | **On an open network, yes**: `host.docker.internal` (192.168.65.254) answered `GET /health` once the request carried `Host: 127.0.0.1:<port>`. Under Harbor's `no-network` policy and under an `allowlist` of two model hosts: no, on all three targets tried (the two Docker names and the default gateway). |
+| S8 | What would a paid pilot be given, and what would a model judge be sent? (measured 2026-12-06, `spikes/pilot_measure.py`, nothing sent) | The 11 instructions are 4,616 bytes; a task's workspace is 7,877 to 34,964 bytes. The payloads a model judge would get for 55 stored attempts are 121 requests and about 350 kB, 3.9 bytes a token under `cl100k_base`. What an agent itself uses cannot be measured without running it. See `docs/PILOT-GATE.md`. |
 
 ## Findings that changed the design
 

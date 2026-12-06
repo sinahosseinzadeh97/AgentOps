@@ -932,9 +932,13 @@ def test_a_model_judge_is_refused_by_a_named_rule_before_any_request_is_built(
     monkeypatch.setenv("AES_PAID_CALLS_APPROVED", "1")
     get_settings.cache_clear()
     try:
+        assert refusal(ask).code == "spend_cap_required"  # approval names an amount, or it approves nothing
+        monkeypatch.setenv("AES_PAID_CALLS_CAP_USD", "5")
+        get_settings.cache_clear()
         last = refusal(ask)
     finally:
         monkeypatch.delenv("AES_PAID_CALLS_APPROVED")
+        monkeypatch.delenv("AES_PAID_CALLS_CAP_USD")
         get_settings.cache_clear()
     assert last.code == "judge_unverified"  # consent and approval given, and still nothing can be sent
     assert built == [] and session.scalar(select(JudgeAssessment.id)) is None

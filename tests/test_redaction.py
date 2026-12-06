@@ -2,6 +2,7 @@
 
 import json
 import time
+from pathlib import Path
 
 import planted
 import pytest
@@ -194,3 +195,24 @@ def test_characters_the_database_cannot_hold_are_replaced_not_passed_on() -> Non
     clean, counts = redact_json({"tool\x00name": ["a\x00b", "c\ud800d"]})
     assert (clean, counts) == ({"tool\ufffdname": ["a\ufffdb", "c\ufffdd"]}, {})
     json.dumps(clean, ensure_ascii=False).encode()  # and it encodes
+
+
+def test_every_token_in_a_cli_s_login_file_is_a_value_the_worker_knows(tmp_path: Path) -> None:
+    """Codex's own login is a file, named by a variable. What it holds is removed like any known value."""
+    token = "made-up-refresh-" + "9f8e7d6c5b4a" * 3
+    login = tmp_path / "auth.json"
+    login.write_text(json.dumps({"auth_mode": "chatgpt", "tokens": [{"refresh_token": token}], "n": 1}))
+    environment = {"CODEX_AUTH_JSON_PATH": str(login)}
+
+    values = credential_values(environment)
+
+    assert (token, "login-file") in values
+    assert not any(value == "chatgpt" for value, _ in values)  # too short to be a token: left in the text
+    assert redact_text(f"$ cat auth.json\n{token}\n", values)[0] == "$ cat auth.json\n[REDACTED:login-file]\n"
+    for broken in ("not json at all", json.dumps("a string, not an object"), ""):
+        login.write_text(broken)
+        assert credential_values(environment) == [
+            (str(login), "env-value")
+        ]  # unreadable: no values, no error
+    assert credential_values({"CODEX_AUTH_JSON_PATH": str(tmp_path / "missing.json")})[0][1] == "env-value"
+    assert credential_values({"CODEX_AUTH_JSON_PATH": str(tmp_path)})[0][1] == "env-value"  # a folder

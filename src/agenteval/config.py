@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,6 +24,7 @@ class Settings:
     cors_origins: tuple[str, ...]
     allowed_hosts: tuple[str, ...]
     paid_calls_approved: bool  # off unless AES_PAID_CALLS_APPROVED=1: nothing that costs money starts
+    paid_calls_cap_usd: Decimal | None  # AES_PAID_CALLS_CAP_USD: the amount that approval covers
 
     @property
     def task_store(self) -> Path:
@@ -50,6 +52,15 @@ class Settings:
         return self.data_dir / "artifacts"
 
 
+def _amount(value: str | None) -> Decimal | None:
+    """A positive amount of dollars, or None: an amount that cannot be read approves nothing."""
+    try:
+        amount = Decimal(value or "")
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and amount > 0 else None
+
+
 @lru_cache
 def get_settings() -> Settings:
     env = os.environ
@@ -67,4 +78,5 @@ def get_settings() -> Settings:
             h.strip() for h in env.get("AES_ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",") if h.strip()
         ),
         paid_calls_approved=env.get("AES_PAID_CALLS_APPROVED") == "1",
+        paid_calls_cap_usd=_amount(env.get("AES_PAID_CALLS_CAP_USD")),
     )

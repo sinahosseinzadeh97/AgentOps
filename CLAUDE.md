@@ -15,6 +15,8 @@ specific to this repository.
 | `docs/adr/` | Decisions and why. Add one when a decision has long-term consequences. |
 | `docs/THREAT-MODEL.md` | Trust zones, threats, and what is not claimed. |
 | `docs/LEARNING-LOG.md` | What Sina has been taught and what is still open. |
+| `docs/FINAL-REPORT.md` | What was built in each milestone, what each review found, what is tested and what is not. |
+| `docs/PILOT-GATE.md` | The cost estimate, the gates in front of a real agent, and the record of the one real trial. |
 | `~/.claude/plans/pasted-content-id-dd76-master-valiant-unicorn-of-2de3533c-9a69-4172-8e7c-6be8ee8c9143.md` | The approved milestone plan (M0 to M7). |
 
 ## Stack

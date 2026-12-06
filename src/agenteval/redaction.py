@@ -23,6 +23,7 @@ indistinguishable from ordinary text.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -178,13 +179,46 @@ def redact_json(value: Any, literals: Iterable[Literal] = ()) -> tuple[Any, dict
     return _walk(value, tuple(literals), counts), _report(counts)
 
 
+CODEX_LOGIN_FILE = "CODEX_AUTH_JSON_PATH"  # this variable's value is the path of Codex's own login file
+LOGIN_FILES = (CODEX_LOGIN_FILE,)
+MIN_TOKEN_LENGTH = 20  # of a string in a login file: a shorter one is a setting, not a token
+MAX_LOGIN_FILE_BYTES = 1_000_000
+
+
+def _login_file_tokens(path: str | None) -> list[str]:
+    """Every string in a CLI's own login file that is long enough to be a token. Read here, kept nowhere."""
+    try:
+        with open(path or "", "rb") as file:
+            content = json.loads(file.read(MAX_LOGIN_FILE_BYTES))
+    except (OSError, ValueError):
+        return []
+    found: list[str] = []
+    pending = [content] if isinstance(content, dict) else []
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+        elif isinstance(item, str) and len(item) >= MIN_TOKEN_LENGTH:
+            found.append(item)
+    return found
+
+
 def credential_values(environment: Mapping[str, str]) -> list[Literal]:
-    """The values of variables named like credentials. These are what an agent is most likely to echo."""
-    return [
+    """The values of variables named like credentials. These are what an agent is most likely to echo.
+
+    A variable that names a login file (ADR 0016) also gives the tokens in that file: the agent it is
+    handed to can print them as easily as a key.
+    """
+    values = [
         (value, "env-value")
         for name, value in environment.items()
         if _ENV_NAME.search(name) and len(value) >= MIN_LITERAL_LENGTH
     ]
+    for name in LOGIN_FILES:
+        values += [(token, "login-file") for token in _login_file_tokens(environment.get(name))]
+    return values
 
 
 def named_like_a_credential(name: str) -> bool:

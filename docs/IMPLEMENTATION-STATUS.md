@@ -1,6 +1,7 @@
 # Implementation status
 
-Last updated 2026-12-05, after M6 and its independent review.
+Last updated 2026-12-06, at the cost gate after M6. Committed on branch `m7-pilot-and-report` at
+Sina's request; not merged into `main`, not pushed.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -9,8 +10,15 @@ reason. *Planned*: not started.
 
 ## What the checks say today
 
-| Command | Result on 2026-12-05 |
+| Command | Result on 2026-12-05, unless the row gives another date |
 |---|---|
+| `make test`, 2026-12-06 | 867 passed in 186 s (the 849 of M6, 14 new cases in `test_consent.py` for the approved amount, and 4 for a CLI's own login) |
+| `make e2e`, 2026-12-06 | 14 passed in 629 s, on real containers (the 13 of M6 and the pilot's rehearsal). Run before ADR 0016's change; after it only `tests/test_e2e_pilot.py` and `tests/test_e2e_judges.py` were run again: 3 passed in 52 s |
+| `uv run pytest -m docker tests/test_e2e_pilot.py -s`, 2026-12-06 | the pilot's rehearsal on a real container, 1 passed in 15 s: a stand-in agent that spends nothing is refused in turn for consent, the spend switch, the missing amount, the missing credential variable and two worker slots; one trial then runs under `harbor-policy` and is graded; it records no cost, so the next two are not launched (`cost_unverifiable`); a new start is refused for the same reason, and again after the consent is revoked. Output in `docs/PILOT-GATE.md` |
+| One real trial, 2026-12-06 (`pilot-stage-a-1`, Codex on a ChatGPT sign-in, with Sina's go) | finished under `harbor-policy`; `fixes-the-bug` 0, `no-regressions` 1, `tests-untouched` 1, `in-scope` 1; label `fix-incorrect`; 59,312 tokens in (52,224 cached), 585 out; $0.025248 at API rates, no bill; an ATIF 1.7 trajectory of 10 steps stored; no token of the login in the database, the stored evidence or the job's log. One attempt: no evidence about the agent |
+| A first result through the API, 2026-12-06 (`first-result`: `oracle` and `nop` on `demo` v2, zero cost) | 22 trials complete 106 s after the worker started: `oracle` solved 11 of 11, `nop` 0 of 11; merge-ready and trustworthy unavailable for all 11, not zero. Controls, not agents. Output in `docs/WALKTHROUGH.md` |
+| `spikes/pilot_measure.py`, 2026-12-06 (S8, nothing sent) | the 11 instructions: 4,616 bytes, 1,155 tokens under `cl100k_base`; a workspace: 7,877 to 34,964 bytes; the payloads both model judges would get for the 55 attempts of `m3-evidence`: 121 requests each, 350,507 and 357,888 bytes, 3.9 bytes a token |
+| `uv run ruff check src tests migrations harbor_ext spikes`, 2026-12-06 | clean; `ruff format --check`: 96 files already formatted. The web app was not touched and its lint and build were not run again |
 | `make test` | 849 passed in 161 s (the 761 of M5 and 88 new for M6: 49 in `test_judging.py`, 29 in `test_consent.py`, 10 in `test_api_judging.py`) |
 | `make e2e` | 13 passed in 598 s, on real containers (the 11 earlier and 2 new: simulated judges on the evidence of real trials, and a networked trial that cannot reach the API) |
 | `uv run pytest -m docker tests/test_e2e_optimization.py` | the M5 acceptance test on real containers, 2 passed: part of `make e2e` above. A first candidate accepted (0 of 7 to 6 of 7 solved, exact p = 0.03125); a second rejected although it solved 7 of 7, because `tests-untouched` fell from 1 to 0 on `ledgerly--tax-rounding-half-up`; 0 attempts on held-out tasks before the acceptance and 4 after it; a rollback; the iteration limit, the attempt budget and the cost budget each refusing |
@@ -68,7 +76,7 @@ about a real agent.
 | Results page: create, start, cancel, live refresh | Implemented, checked by hand | driven in a browser against the real API on 2026-12-03; no automated browser test yet |
 | Vendored upstream files unmodified | Tested | `tests/test_units.py` |
 | Disk limit per trial | Blocked | Harbor's Docker runtime does not enforce `storage_mb` (from reading its source; not tested here) |
-| Codex adapter | Planned, unverified | can be registered (`aes agent add`), cannot start: needs consent, approval to spend, and a first paid run |
+| Codex adapter | Externally verified, one trial | 2026-12-06, on a ChatGPT sign-in (ADR 0016), with Sina's go: `pilot-stage-a-1`, Codex CLI 0.174.0, `gpt-6.2-sol`, under `harbor-policy`, graded (not solved). Not verified: an API key, more than one trial. The registry row stays `unverified` because a configuration never changes; it shows one graded trial |
 | Claude Code adapter | Planned, unverified | as above; no Anthropic API key on this machine |
 | Building tasks from repositories that are not Python with `unittest` | Not built | the test command is a template (ADR 0006) |
 | Starting a validation from the page | Not built | validation needs Docker and runs from the command line (ADR 0006) |
@@ -86,7 +94,7 @@ about a real agent.
 | A task cannot join a dataset version while it is being frozen | Tested | `tests/test_datasets.py` (the race was reproduced, then closed in migration 0003) |
 | Overview, Attempt and trace, Failures and Guardian views; live phases on the experiment view | Implemented, checked by hand | driven in a browser against the real API on 2026-12-03; no automated browser test yet |
 | Re-applying a changed policy to earlier attempts | Not built | a policy change applies to attempts that end after it |
-| Trajectories of real agents | Unverified | only the fixture agent's ATIF 1.8 trajectories were ingested from real trials; the other versions are tested on constructed files |
+| Trajectories of real agents | Externally verified, one trajectory | one ATIF 1.7 trajectory of a real Codex run was ingested, redacted and stored (2026-12-06, 10 steps, 52,746 bytes). The other versions are tested on constructed files |
 | Statistics over `scipy` and `statsmodels`: Wilson, McNemar (exact under 25 discordant pairs), Cochran-Mantel-Haenszel by task, bootstrap over tasks with a recorded seed, Holm and Bonferroni, pass@k and pass^k, minimum detectable effect, Pareto front | Tested | `tests/test_stats.py`: each against the library and a second derivation on synthetic outcomes, and four tests of how often a method is right |
 | A statistic whose assumptions do not hold answers "not enough data" with the reason | Tested | `tests/test_stats.py` (no discordant pairs, an empty stratum, one task, no spread, a failed Mantel-Fleiss criterion) |
 | An unavailable attempt is left out of a comparison and counted, never a failure | Tested | `tests/test_comparison.py`, `tests/test_api_compare.py` |
@@ -127,6 +135,9 @@ about a real agent.
 | A credential is the name of an environment variable; its value is in no table, no log line, no response and no command-line output | Tested | `tests/test_api_judging.py` (three credentials set), `tests/test_consent.py` |
 | Consent to a data flow: recorded, explicit, revocable; checked before anything is queued or built and again before each launch; refused with a named rule | Tested | `tests/test_consent.py`, `tests/test_api_judging.py`, also through plain SQL |
 | Approval to spend, separate from consent, off by default | Tested | `tests/test_consent.py` |
+| Approval to spend names an amount: no paid experiment starts and no paid trial is launched once the recorded spend would pass it, or once a paid trial left its cost unknown; paid trials run one at a time and are never tried twice | Tested | `tests/test_consent.py` through the worker's own `execute`, with costs written by the tests; on a real container with a stand-in agent in `tests/test_e2e_pilot.py` (ADR 0015). No agent that spends money has run |
+| An agent runs on its CLI's own login instead of an API key: Codex by the path of its login file, Claude Code by its subscription token; the flag and the two hosts each needs; a missing login file refuses before launch; the tokens of a login file are redacted | Tested, unverified | `tests/test_consent.py`, `tests/test_redaction.py` (ADR 0016). Tested up to Harbor's command line and environment. No agent has run on a login |
+| A bound in dollars on a paid trial while it runs | Not built | left to the provider's hard spend limit on the key, which only the key's owner can set |
 | An agent that needs the network runs under Harbor's `no-network` policy and cannot reach this machine's API | Tested | `tests/test_consent.py`; a real container in `tests/test_e2e_judges.py`; S7 |
 | Audit log, written by database triggers, append-only | Tested | `tests/test_judging.py`, `tests/test_consent.py` |
 | A rate carries its floor: what it would be had no undecided attempt met the outcome | Tested | `tests/test_judging.py`, `tests/test_api_judging.py` |
@@ -146,7 +157,9 @@ about a real agent.
 | M4 statistics and comparison | Done 2026-12-04 | `uv run pytest tests/test_stats.py tests/test_comparison.py tests/test_api_compare.py && uv run aes compare A B --json`, results above |
 | M5 optimization loop and budgets | Done 2026-12-05 | `uv run pytest -m docker tests/test_e2e_optimization.py`, results above |
 | M6 judges, agent registry, remaining pages, browser tests | Done 2026-12-05 | `uv run pytest tests/test_judging.py tests/test_consent.py tests/test_api_judging.py`, `uv run pytest -m docker tests/test_e2e_judges.py` and `cd web && npm run browser`, results above |
-| Gate: a measured cost estimate for a paid pilot | Next: work stops here | Sina's approval |
+| Gate: a measured cost estimate for a paid pilot | Stage A step 1 ran on 2026-12-06 on Sina's "Run stage A": one Codex trial on his ChatGPT sign-in. Stage A's judge step and stage B have not run. Presented 2026-12-06 in `docs/PILOT-GATE.md`. Sina answered "Approve stage A" to a first estimate in another session's conversation the same day (one paid attempt, judged once, $5 on each key). Waiting for his answer in the conversation of the session that runs it | Sina's approval there, naming the stage and the cap |
+
+| M7 pilot and report | Stage A step 1 ran on 2026-12-06 (one real trial). `docs/FINAL-REPORT.md`, `docs/WALKTHROUGH.md` and the README were written from real output. Committed on `m7-pilot-and-report`, not merged. Open: the judge step of stage A, stage B | Real outputs only |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -213,6 +226,44 @@ repository import and the benchmark were written directly. The profile detectors
 and the four web views were written by Codex from written briefs, then reviewed,
 re-run and checked in a browser here. Both Codex runs kept to the files they were
 given; one label in the web views was corrected by hand.
+
+## The cost gate, 2026-12-06
+
+`docs/PILOT-GATE.md` holds the estimate, the cap, the rehearsal's output, the readiness check and the
+options. What preparing it found:
+
+- **No OpenAI credential is on this machine.** `OPENAI_API_KEY` is a six-character placeholder for a
+  local model server (`OPENAI_BASE_URL` points at `localhost`). A pilot needs a key Sina creates.
+- **The M5 cost budget does not cover a plain experiment**, and a registered agent cannot open an
+  optimization session. Closed by ADR 0015, written directly and test-first: 14 new test cases, one
+  container test, no migration, no API change.
+- **Harbor installs a real agent inside the trial, unpinned, on an open network**; its network policy
+  covers the agent's own phase only. Read in Harbor's source; never exercised here.
+- **Harbor's recorded cost is an estimate** from LiteLLM's price table, not the provider's bill.
+
+A read-only reviewer read the change for ways to spend past the amount. No critical or high finding.
+Two medium: the amount is not a ceiling (the first trial has nothing to project from, and one dear
+trial can pass it before the next check: stated in ADR 0015, the provider's limit is the ceiling); and
+a recorded cost of zero counted as known spend (now it counts as unknown, with a test). Low findings
+taken: the amount is handed to the check instead of read again; a test for a trial cancelled as it
+starts. Left as stated: a judge's spend is outside the check until a transport records it; the check
+errs towards stopping.
+
+**Later the same day Sina asked for no API keys**: Codex and Claude Code should run on the sign-in a
+machine already has. Built directly and test-first (ADR 0016): four new tests, about thirty lines, no
+migration, no API change, no dependency. On this machine Codex reports "Logged in using ChatGPT" and
+Claude Code 2.1.304 is installed. The cost of this choice is stated in ADR 0016: no bill and no key,
+against the account's login sitting inside the trial, with no dollar limit at the provider.
+
+**One real trial then ran**, on Sina's "Run stage A": Codex on his ChatGPT sign-in, on
+`ledgerly--tax-rounding-half-up`. It ended graded and not solved (`fixes-the-bug` 0, the other three
+checks 1), in 27 seconds of agent time, 59,312 tokens in and 585 out, a recorded cost of $0.025248 at
+API rates and no bill. The agent fixed the invoice's tax and left the shared rounding function as it
+was. No token of the login reached the database, the stored evidence or the job's log. The full record
+is in `docs/PILOT-GATE.md`. One attempt says nothing about the agent.
+
+Sent to a provider in all: that one trial's prompts, to OpenAI, on the subscription. Nothing was billed.
+The Claude Code adapter and both model judge adapters are still unverified.
 
 ## Independent review of M6
 
@@ -398,7 +449,8 @@ while leaving its Harbor process running.
   and merged into `main` by fast-forward (2026-12-03). M3 was committed on branch
   `m3-evidence` and merged into `main` by fast-forward (2026-12-04). M4 (`m4-statistics`) and M5
   (`m5-optimization`) were merged into `main` by fast-forward, together (2026-12-05). M6 was committed on
-  `m6-judges` (`3744d2e`) and merged into `main` by fast-forward the same day (2026-12-05).
+  `m6-judges` (`3744d2e`) and merged into `main` by fast-forward the same day (2026-12-05). The gate
+  and M7 were committed on `m7-pilot-and-report` on 2026-12-06 and are not merged.
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
@@ -413,7 +465,8 @@ while leaving its Harbor process running.
 - The cost budget stops between experiments, not within one, and a session's first experiment has no
   projection. A retried trial stops a session that has a cost budget, because only its last try's
   cost is kept. Both need work in the worker before the first paid run: a bound per trial, and a cost
-  per try.
+  per try. Since 2026-12-06 a paid trial is never tried twice and every paid launch is checked against an
+  approved amount, in any experiment (ADR 0015). A bound on a trial while it runs is still missing.
 - The seal on the held-out tasks is not secrecy: the tasks are files in this repository, and an
   experiment without a bundle may run them. The database cannot know that the gate ran, and a
   statement that empties a whole table is not seen by its row triggers.
@@ -440,9 +493,9 @@ while leaving its Harbor process running.
   timing is not covered by them; `make e2e` covers the worker, without a browser.
 - The API has no login. No trial can reach it (tested for both kinds of agent), but any other program
   on this machine can, and a name in the audit log is whatever was typed. See ADR 0014.
-- No real agent and no model judge has run. That Harbor allows a real agent's inference host under its
-  policy, that its agents find the named credential, and both judge adapters' request layouts are
-  unverified. Approval to spend is an environment variable with no record of who set it.
+- One real agent trial has run (Codex on a sign-in, 2026-12-06) and no model judge. Harbor's policy and
+  the credential by name held for that one trial; an API key, Claude Code and both judge adapters' request
+  layouts are unverified. Approval to spend is an environment variable with no record of who set it.
 - No judge has been compared with a person or with another judge on real changes. The simulated rules
   are keyword rules and are not to be tuned. See ADR 0013.
 - An unjudgeable attempt is unavailable, and the agent can cause that. The floor beside each rate shows
@@ -454,7 +507,11 @@ while leaving its Harbor process running.
 - The worker's copy of a task for a networked agent (`.data/jobs/<job>.task`) stays on disk, like the
   rest of a job's output. Repeated judging or dry-run requests add rows to append-only tables.
 - A second `aes judge run` reports already scored assessments as scored again, though nothing was asked.
-- The development database is at migration 0005 and holds the dry-run rows measured above.
+- The development database is at migration 0005 and holds the dry-run rows measured above. Since
+  2026-12-06 it also holds the dataset `pilot-canary` v1 (one task), the agent
+  `codex-signin-gpt-6.2-sol`, the experiments `pilot-stage-a-1` and `first-result`, and a consent that
+  was granted and revoked. Because that agent's one trial recorded a cost, the amount check has a real
+  figure to project from the next time a paid trial is started.
 - `web/node_modules` holds Chromium (209 MB on disk; the download was 107 MB). It is not in git.
 - Redaction does not find a secret that is encoded, split, or ordinary-looking and unknown to
   the worker; nor a lower-case `password=...`, a `--api-key value` argument, an

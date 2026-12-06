@@ -100,9 +100,13 @@ TEST_PROVIDER = "test-provider"  # where the stand-in "real" agents of the tests
 def paid_approved(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Paid calls approved for one test. For stand-in agents whose trials are recorded without a container."""
     monkeypatch.setenv("AES_PAID_CALLS_APPROVED", "1")
+    monkeypatch.setenv("AES_PAID_CALLS_CAP_USD", "100")  # an amount none of the stand-ins comes near
+    monkeypatch.setenv("AES_WORKER_CONCURRENCY", "1")  # paid trials run one at a time
     get_settings.cache_clear()
     yield
     monkeypatch.delenv("AES_PAID_CALLS_APPROVED")
+    monkeypatch.delenv("AES_PAID_CALLS_CAP_USD")
+    monkeypatch.delenv("AES_WORKER_CONCURRENCY")
     get_settings.cache_clear()
 
 

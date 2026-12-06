@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from agenteval.config import Settings
+from agenteval.redaction import CODEX_LOGIN_FILE
 
 log = logging.getLogger("agenteval.harbor")
 
@@ -33,6 +34,11 @@ MAX_COST = Decimal(
     "999999.999999"
 )  # what the cost column holds: more would fail the write of the whole result
 MAX_COUNT = 2**63 - 1  # likewise for a token count
+# A CLI's own login in place of an API key (ADR 0016), by the name of the variable that carries it.
+# Codex signed in with ChatGPT talks to these hosts, and Harbor does not know to allow them.
+LOGIN_HOSTS = {CODEX_LOGIN_FILE: ("chatgpt.com", "auth.openai.com")}
+# Claude Code would use an API key before its subscription token unless told which one is meant.
+LOGIN_FLAGS = {"CLAUDE_CODE_OAUTH_TOKEN": {"CLAUDE_FORCE_OAUTH": "1"}}
 
 
 @dataclass(frozen=True)
@@ -161,6 +167,8 @@ class HarborRunner:
         ]  # fmt: skip
         if not spec.needs_network:
             command += ["--extra-docker-compose", str(self._overlays / "no-network.compose.yaml")]
+        for host in LOGIN_HOSTS.get(spec.credential_env or "", ()):
+            command += ["--allow-agent-host", host]  # in the agent's phase only, beside nothing else
         command += ["--plugin", LIFECYCLE_PLUGIN, "--pk", f"path={self.events_path(spec.job_name)}"]
         if spec.model:
             command += ["-m", spec.model]
@@ -187,6 +195,7 @@ class HarborRunner:
         name = spec.credential_env if spec else None
         if name and os.environ.get(name):
             environment[name] = os.environ[name]
+            environment.update(LOGIN_FLAGS.get(name, {}))
         return environment
 
     def launch(self, spec: TrialSpec) -> subprocess.Popen[bytes]:

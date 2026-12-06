@@ -1,9 +1,13 @@
 """Consent to a data flow, the spend gate, the agent registry and credentials by name (M6)."""
 
+import json
 import os
 import tomllib
 import uuid
+from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import planted
 import pytest
@@ -11,13 +15,13 @@ from conftest import TEST_PROVIDER
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
-from trials import running_job
+from trials import PASS, running_job
 
 from agenteval import consent
 from agenteval.agents import add_agent, config_hash, register_agent
 from agenteval.config import get_settings
 from agenteval.experiments import ExperimentError, create_experiment, start_experiment
-from agenteval.harbor import HarborRunner, TrialSpec
+from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec
 from agenteval.judge_request import EVIDENCE, REPOSITORY_CONTENT
 from agenteval.models import AgentConfig, Attempt, AuditEntry, Consent, DatasetVersion, Job
 from agenteval.queue import claim
@@ -148,6 +152,11 @@ def test_a_real_agent_is_not_started_without_consent_and_then_not_without_approv
     monkeypatch.setenv("AES_PAID_CALLS_APPROVED", "1")
     get_settings.cache_clear()
     try:
+        third = refused(lambda: start("no-amount", agent))  # approval that names no amount approves nothing
+        assert third.code == "spend_cap_required" and "AES_PAID_CALLS_CAP_USD" in third.message
+        session.rollback()
+        monkeypatch.setenv("AES_PAID_CALLS_CAP_USD", "5")
+        get_settings.cache_clear()
         start("allowed", agent)  # a stand-in: no worker runs in this test, so nothing is launched
         session.commit()
         assert session.scalar(select(Job.id)) is not None
@@ -157,12 +166,17 @@ def test_a_real_agent_is_not_started_without_consent_and_then_not_without_approv
             == f"the credential variable {CREDENTIAL} is not set for the worker"
         )
         monkeypatch.setenv(CREDENTIAL, planted.ENV_VALUE)
+        assert launch_problem(session, agent).startswith("paid trials run one at a time")  # two slots
+        monkeypatch.setenv("AES_WORKER_CONCURRENCY", "1")
+        get_settings.cache_clear()
         assert launch_problem(session, agent) is None
         consent.revoke(session, granted.id, "sina")
         assert launch_problem(session, agent).startswith("consent_required:")
         assert refused(lambda: start("after-revoke", agent)).code == "consent_required"
     finally:
         monkeypatch.delenv("AES_PAID_CALLS_APPROVED")
+        monkeypatch.delenv("AES_PAID_CALLS_CAP_USD", raising=False)
+        monkeypatch.delenv("AES_WORKER_CONCURRENCY", raising=False)
         get_settings.cache_clear()
     assert launch_problem(session, agents["oracle"]) is None  # an agent that calls no model needs neither
 
@@ -353,3 +367,237 @@ def test_the_worker_leaves_a_refused_trial_unlaunched_with_the_reason(
     assert ended.state == "failed" and ended.error.startswith("consent_required:")
     assert planted.ENV_VALUE not in (ended.error or "") and os.environ[CREDENTIAL] == planted.ENV_VALUE
     assert session.scalar(select(Consent.revoked_by)) == "sina"
+
+
+# --- approval to spend names an amount, and every paid launch is held to it (ADR 0015) ---------------------
+
+
+class Played:
+    """Stands in for Harbor: a launch ends at once and leaves the outcome the test names for it."""
+
+    def __init__(self, *outcomes: TrialOutcome) -> None:
+        self.settings, self.outcomes, self.launched = get_settings(), list(outcomes), 0
+
+    def launch(self, spec: TrialSpec) -> SimpleNamespace:
+        self.launched += 1
+        return SimpleNamespace(pid=1, poll=lambda: 0)
+
+    def events_path(self, job_name: str) -> Path:
+        return self.settings.jobs_dir / f"{job_name}.events.ndjson"
+
+    def collect(self, job_name: str) -> TrialOutcome:
+        return self.outcomes.pop(0)
+
+    def remove_leftovers(self, job_name: str) -> None:
+        pass
+
+
+def paid(cost: str | None, graded: bool = True) -> TrialOutcome:
+    return TrialOutcome(rewards=PASS if graded else None, cost_usd=Decimal(cost) if cost else None)
+
+
+def work(session: Session, runner: Played) -> list[str | None]:
+    """The worker's own `execute` on every queued job, retries included. Returns each job's error, in order."""
+    from agenteval import worker
+
+    errors = []
+    while (job := claim(session)) is not None:
+        session.commit()
+        worker.execute(runner, job.id)  # type: ignore[arg-type]
+        session.expire_all()
+        errors.append(session.get_one(Job, job.id).error)
+    return errors
+
+
+@pytest.fixture
+def pilot(
+    session: Session, frozen: DatasetVersion, real_allowed: None, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str, int], AgentConfig]:
+    """A stand-in paid agent approved up to an amount, with trials queued. Nothing it "spends" is real."""
+    monkeypatch.setenv(CREDENTIAL, planted.ENV_VALUE)
+
+    def queued(amount: str, attempts: int) -> AgentConfig:
+        monkeypatch.setenv("AES_PAID_CALLS_CAP_USD", amount)
+        get_settings.cache_clear()
+        agent = model_agent(session)
+        start_experiment(session, create_experiment(session, "pilot", frozen.id, [agent.id], attempts).id)
+        session.commit()
+        return agent
+
+    return queued
+
+
+@pytest.mark.parametrize("amount", ["", "five", "0", "-1", "NaN", "Infinity"])
+def test_an_approval_whose_amount_cannot_be_read_approves_nothing(
+    amount: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AES_PAID_CALLS_APPROVED", "1")
+    monkeypatch.setenv("AES_PAID_CALLS_CAP_USD", amount)
+    get_settings.cache_clear()
+    try:
+        assert refused(lambda: consent.require_spend("a paid call")).code == "spend_cap_required"
+    finally:
+        monkeypatch.delenv("AES_PAID_CALLS_APPROVED")
+        monkeypatch.delenv("AES_PAID_CALLS_CAP_USD")
+        get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("costs", "launched"),
+    [
+        (("0.40", "0.40"), 2),  # $0.80 recorded: a third trial at the mean would make $1.20
+        (("1.00",), 1),  # the amount is reached by one trial
+        (("0.10", "0.10", "0.10", "0.10"), 4),  # $0.40 in all: nothing is refused
+    ],
+)
+def test_paid_trials_are_not_launched_once_the_recorded_spend_would_pass_the_approved_amount(
+    costs: tuple[str, ...], launched: int, session: Session, frozen: DatasetVersion,
+    pilot: Callable[[str, int], AgentConfig],
+) -> None:  # fmt: skip
+    agent = pilot("1.00", 4)
+    runner = Played(*(paid(cost) for cost in costs))
+
+    errors = work(session, runner)
+
+    assert runner.launched == launched and errors[:launched] == [None] * launched
+    assert all(error.startswith("spend_cap_reached:") and "$1.00" in error for error in errors[launched:])
+    states = session.scalars(select(Attempt.state).order_by(Attempt.finished_at)).all()
+    assert states == ["finished"] * launched + ["infra_failed"] * (4 - launched)
+    if launched < 4:  # and no further experiment of a paid agent starts
+        more = create_experiment(session, "more", frozen.id, [agent.id], 1)
+        assert refused(lambda: start_experiment(session, more.id)).code == "spend_cap_reached"
+
+
+@pytest.mark.parametrize(
+    ("outcome", "refusals"),
+    [
+        (paid(None), 2),  # it ended without a recorded cost: the two after it are not launched
+        (paid("0.00"), 2),  # a cost of zero is not a recorded cost: a paid trial that ran spent something
+        (paid("0.10", graded=False), 3),  # no verdict: neither its own second try nor the two after it
+    ],
+)
+def test_one_paid_trial_whose_cost_is_unknown_stops_every_later_one(
+    outcome: TrialOutcome, refusals: int, session: Session, pilot: Callable[[str, int], AgentConfig]
+) -> None:
+    """A cost that was not recorded is unknown, not zero; a second try would lose the first try's cost."""
+    pilot("1.00", 3)
+    runner = Played(outcome)
+
+    errors = work(session, runner)
+
+    assert runner.launched == 1
+    assert [error for error in errors if error and error.startswith("cost_unverifiable:")] == errors[1:]
+    assert len(errors) == 1 + refusals
+    assert session.scalars(select(Attempt.state).distinct()).all() != ["pending"]  # nothing waits for a retry
+
+
+def test_a_trial_refused_before_launch_spent_nothing_and_an_agent_without_a_model_is_never_held(
+    session: Session, frozen: DatasetVersion, agents: Agents, pilot: Callable[[str, int], AgentConfig],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    agent = pilot("1.00", 2)
+    monkeypatch.delenv(CREDENTIAL)
+    job = claim(session)
+    session.commit()
+    runner = Played(paid("0.10"), paid(None))
+    from agenteval import worker
+
+    worker.execute(runner, job.id)  # type: ignore[arg-type]  # refused: the worker has no credential
+
+    monkeypatch.setenv(CREDENTIAL, planted.ENV_VALUE)
+    assert (
+        runner.launched == 0 and launch_problem(session, agent) is None
+    )  # nothing ran, so nothing is unknown
+    assert work(session, runner) == [None] and runner.launched == 1
+    more = create_experiment(session, "more", frozen.id, [agent.id], 1)
+    start_experiment(session, more.id)
+    session.commit()
+    assert work(session, runner) == [None]  # this one records no cost
+    assert launch_problem(session, agent).startswith("cost_unverifiable:")
+    assert launch_problem(session, agents["oracle"]) is None  # an agent that calls no model spends nothing
+    free = create_experiment(session, "free", frozen.id, [agents["oracle"].id], 1)
+    start_experiment(session, free.id)
+
+
+def test_a_paid_trial_cancelled_as_it_starts_counts_as_unknown_and_stops_the_rest(
+    session: Session, pilot: Callable[[str, int], AgentConfig]
+) -> None:
+    """The check errs towards stopping: this trial was never launched, and nobody can tell that afterwards."""
+    from agenteval import worker
+
+    agent = pilot("1.00", 2)
+    job = claim(session)
+    session.execute(text("UPDATE attempt SET cancel_requested = true WHERE id = :id"), {"id": job.attempt_id})
+    session.commit()
+    runner = Played()
+
+    worker.execute(runner, job.id)  # type: ignore[arg-type]
+
+    session.expire_all()
+    assert runner.launched == 0 and session.get_one(Attempt, job.attempt_id).state == "cancelled"
+    assert launch_problem(session, agent).startswith("cost_unverifiable:")
+
+
+# --- a CLI's own login in place of an API key (ADR 0016) ---------------------------------------------------
+
+CODEX_LOGIN, CLAUDE_LOGIN = "CODEX_AUTH_JSON_PATH", "CLAUDE_CODE_OAUTH_TOKEN"
+LOGIN_TOKEN = "made-up-refresh-" + "9f8e7d6c5b4a" * 3  # stands for a token in a login file: not a real one
+
+
+def login_file(folder: Path) -> Path:
+    """A file shaped like a CLI's own login file. Every value in it is made up."""
+    path = folder / "auth.json"
+    path.write_text(json.dumps({"auth_mode": "chatgpt", "tokens": {"refresh_token": LOGIN_TOKEN}}))
+    return path
+
+
+def hosts(command: list[str]) -> list[str]:
+    return [command[at + 1] for at, word in enumerate(command) if word == "--allow-agent-host"]
+
+
+def test_codex_s_own_login_reaches_harbor_as_the_path_of_its_file_and_opens_two_named_hosts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(CODEX_LOGIN, str(login_file(tmp_path)))
+    monkeypatch.setenv(CREDENTIAL, planted.ENV_VALUE)
+    runner = HarborRunner(get_settings())
+    signed_in = TrialSpec(tmp_path, "job", "codex", "m", {}, True, CODEX_LOGIN)
+    keyed = TrialSpec(tmp_path, "job", "codex", "m", {}, True, CREDENTIAL)
+
+    environment, command = runner.environment(signed_in), runner.command(signed_in)
+
+    assert environment[CODEX_LOGIN] == str(tmp_path / "auth.json")  # the path, which Harbor reads itself
+    assert set(environment) - {CODEX_LOGIN} == set(runner.environment())  # and no other credential
+    assert hosts(command) == ["chatgpt.com", "auth.openai.com"]  # where a ChatGPT sign-in talks to
+    assert LOGIN_TOKEN not in " ".join(command) and LOGIN_TOKEN not in "".join(environment.values())
+    assert hosts(runner.command(keyed)) == []  # an API key keeps Harbor's own choice of host
+
+
+def test_claude_code_s_subscription_token_is_passed_by_name_with_the_flag_that_selects_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(CLAUDE_LOGIN, planted.ENV_VALUE)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", planted.OPENAI_KEY)  # a key would be billed in the token's place
+    runner = HarborRunner(get_settings())
+    signed_in = TrialSpec(tmp_path, "job", "claude-code", "m", {}, True, CLAUDE_LOGIN)
+
+    environment = runner.environment(signed_in)
+
+    assert environment[CLAUDE_LOGIN] == planted.ENV_VALUE and environment["CLAUDE_FORCE_OAUTH"] == "1"
+    assert set(environment) - {CLAUDE_LOGIN, "CLAUDE_FORCE_OAUTH"} == set(runner.environment())
+    assert hosts(runner.command(signed_in)) == []  # Harbor allows the provider's own API host by itself
+    assert planted.ENV_VALUE not in " ".join(runner.command(signed_in))
+
+
+def test_a_login_file_that_is_not_there_is_refused_before_launch(
+    session: Session, real_allowed: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    agent = register_agent(
+        session, name="codex-signed-in", harbor_agent="codex", model="some-model", provider=TEST_PROVIDER,
+        credential_env=CODEX_LOGIN, registered_by="sina",
+    )  # fmt: skip
+    monkeypatch.setenv(CODEX_LOGIN, str(tmp_path / "auth.json"))
+    assert launch_problem(session, agent) == f"the login file named by {CODEX_LOGIN} does not exist"
+    login_file(tmp_path)
+    assert launch_problem(session, agent) is None
+    assert session.get_one(AgentConfig, agent.id).credential_env == CODEX_LOGIN  # a name, as before

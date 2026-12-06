@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from agenteval import evidence as evidence_store
 from agenteval.agents import BUNDLE_MARK, TASK_PREFIX
 from agenteval.config import Settings, get_settings
-from agenteval.consent import clear_agent
+from agenteval.consent import can_reach_model, clear_agent
 from agenteval.db import get_engine, session_scope
 from agenteval.evidence import Evidence
 from agenteval.experiments import ExperimentError, roll_up
@@ -37,7 +37,7 @@ from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec, network_enfo
 from agenteval.metrics import JUDGES
 from agenteval.models import AgentConfig, Attempt, AttemptEvent, EvaluatorResult, Experiment, Job, Run
 from agenteval.queue import claim, enqueue
-from agenteval.redaction import credential_values, redact_text
+from agenteval.redaction import LOGIN_FILES, credential_values, redact_text
 from agenteval.states import transition, try_transition
 from agenteval.tasks import dir_digest
 
@@ -145,6 +145,14 @@ def launch_problem(session: Session, agent: AgentConfig) -> str | None:
         return f"{refused.code}: {refused.message}"
     if agent.credential_env and not os.environ.get(agent.credential_env):
         return f"the credential variable {agent.credential_env} is not set for the worker"
+    if agent.credential_env in LOGIN_FILES and not Path(os.environ[agent.credential_env]).is_file():
+        return f"the login file named by {agent.credential_env} does not exist"
+    if can_reach_model(agent) and get_settings().worker_concurrency != 1:
+        # With two slots a second paid trial is launched before the first has recorded what it cost.
+        return (
+            "paid trials run one at a time, so that each launch sees what the one before cost: "
+            "set AES_WORKER_CONCURRENCY=1"
+        )
     return None
 
 

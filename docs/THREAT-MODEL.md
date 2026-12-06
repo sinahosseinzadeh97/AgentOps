@@ -1,6 +1,6 @@
 # Threat model
 
-Version 5, after M6. Scope: a single-user, local-first tool on the developer's
+Version 6, at the cost gate after M6. Scope: a single-user, local-first tool on the developer's
 own machine. It is not a hosted or multi-tenant service.
 
 ## What is protected
@@ -81,9 +81,14 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 | Privilege escalation inside the container | Non-root agent, `no-new-privileges` | Flags present (S3) |
 | Provider credentials reach a trial | Harbor is launched with a scrubbed environment; the one variable an agent's configuration names is passed on by name, and only to that agent's trials (ADR 0014) | Tested up to the subprocess environment. That Harbor's own agents then find it is unverified: no real agent has run |
 | A credential's value is stored, logged, returned or shown | Only the name of the environment variable is recorded; the API never reads the variable; a name that does not read as a credential is refused, so that redaction removes its value from evidence | Tested: with three credentials set, their values appear in no table, no log line, no response and no command-line output |
+| An agent runs on its CLI's own login instead of a key (ADR 0016), and the login reaches the trial | Still one named variable, passed only to that agent's trials. For Codex it names the login file, which Harbor copies into the container; every long string in that file is a value redaction knows. For Claude Code it holds a subscription token | Tested up to Harbor's command line and environment, and for redaction. **Not controlled: the login is readable inside the trial by the agent and by repository code it runs, cannot be capped or made for one run, and DNS leaves the container.** For repositories the account's owner trusts only. One real trial ran (2026-12-06): no token of the login in the database, the stored evidence or the job's log; the account id, not a token, in Codex's own session log in the raw trial folder |
+| A login-based run opens hosts a task could abuse | The two hosts a ChatGPT sign-in needs are fixed in code and passed on Harbor's command line for the agent's phase; a task still cannot name a host | Tested for the command line. The two were enough for the one trial that ran |
 | A registered "agent" is an import path, which Harbor would load and run on the host | A registered agent names one of Harbor's own agents: letters, digits and dashes, never `module:Class` | Tested |
 | Repository content or evidence is sent to a provider nobody allowed | A recorded, revocable consent per provider and class of data, checked in the service before anything is queued or built, and again by the worker before each launch; the refusal's code is the rule | Tested through the service, the API, the command line and the worker |
 | Consent is read as permission to spend, or the other way round | Two separate checks: `consent_required`, then `spend_not_approved` (off unless `AES_PAID_CALLS_APPROVED=1`) | Tested |
+| Approval to spend is read as approval of any amount, or a plain experiment of a paid agent has no cost limit because the ledger belongs to optimization sessions | The approval names an amount (`AES_PAID_CALLS_CAP_USD`); no paid experiment starts and no paid trial is launched once the recorded spend, plus one more trial at the mean, would pass it (ADR 0015) | Tested through the worker's own `execute`, with costs written by tests. No agent that spends money has run |
+| A paid trial ends without a recorded cost, or is retried and loses its first try's cost, and the rest run on | One such trial stops every paid launch after it (`cost_unverifiable`); a paid trial is never tried twice; paid trials run one at a time | Tested, and on a real container with a stand-in agent that reports no cost (`tests/test_e2e_pilot.py`) |
+| A running paid trial spends without bound | Its agent time limit (900 seconds on the demo tasks), and a hard spend limit on the key at the provider | **Not controlled here.** The checks above act between trials. The provider's limit is set by the key's owner and cannot be verified from this machine |
 | An agent that calls a model is labelled simulated to avoid both checks | Kind `real`, a model or a network: any one of them needs consent and approval | Tested |
 | A consent is edited, deleted or quietly brought back | Revoked once and never deleted (database trigger); allowing again is a new record; every grant and revocation is written to the audit log by a trigger | Tested through plain SQL |
 | Runaway spend in a loop | Every queueing is checked against the session's iteration limit, attempt budget and cost budget, under a lock on the session; the limits cannot be changed afterwards; a session for an agent that can reach a model must have a cost budget (service and database); no paid call without approval | Tested for the mechanism, with costs written by tests and with a simulated agent on real containers. No agent that spends money has run. The cost budget stops between experiments, not within one (ADR 0012) |
@@ -204,7 +209,10 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 - Blinding is partial. The code-review judge is told nothing about who made a change, and a diff can
   still say so in a comment. The judges that read a trajectory are labelled unblinded.
 - A refusal leaves no row. The audit log records what people decided, not what was attempted and refused.
-- Approval to spend is an environment variable: it has no record of who set it.
+- Approval to spend, and its amount, are environment variables: they have no record of who set them.
+- The cost a paid trial records is Harbor's estimate from a third party's price table, not the provider's
+  bill, and the network policy covers the agent's own phase: while Harbor installs a real agent and while
+  the verifier runs, the container is on an open network. Neither was exercised: no real agent has run.
 - The API still has no login. Keeping every trial off the host's network is what keeps the evaluated
   agent away from it; any other program on this machine can call it, as before.
 
