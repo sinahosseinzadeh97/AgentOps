@@ -2,7 +2,8 @@
 
 AgentEval Studio, written 2026-12-06 on branch `m7-pilot-and-report`, from the repository as it is.
 Brought up to date the same day on branch `gaps-network-and-version`, after the two gaps the first
-real trial exposed were closed; the rows that name that branch were measured there.
+real trial exposed were closed; the rows that name that branch were measured there. The branch was
+then merged into `main` by fast-forward, so `main` holds the same code. It is not pushed yet.
 Every number here was produced by a command in this repository or is quoted from a document that says
 which command produced it. Nothing here presents a result of a reference or simulated agent as evidence
 about a real one.
@@ -179,8 +180,8 @@ In the order they would matter for the next real run.
    variance, which has been owed since M4, is measured.
 3. **A benchmark worth optimising on**: thirty or more tasks from more than one repository. Until then
    the optimization loop is a proven mechanism without a use.
-4. **Finish what closing the two gaps left open.** Both were closed on 2026-12-06 on branch
-   `gaps-network-and-version` (ADR 0017, 0018). Left: an image with the agent already installed, so
+4. **Finish what closing the two gaps left open.** Both were closed on 2026-12-06 (ADR 0017, 0018)
+   and merged into `main`. Left: an image with the agent already installed, so
    that setup needs no network and nothing is reachable between phases; and a check that flags a run
    whose attempts ran different releases.
 5. **A cost per try and a bound inside a running trial**, so that paid trials can be retried.

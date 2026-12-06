@@ -2,9 +2,10 @@
 
 Last updated 2026-12-06, after the two gaps the first real trial exposed were closed. M0 to M7 are
 on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
-two gaps is on branch `gaps-network-and-version`, cut from `main` at `bca3179`: committed on that
-branch at Sina's request (`4e68d19`), not merged into `main`, not pushed. Rows below that name the
-branch were measured there.
+two gaps was built on branch `gaps-network-and-version`, cut from `main` at `bca3179`, committed there
+at Sina's request (`4e68d19`) and merged into `main` by fast-forward the same day, also at his
+request. It is not pushed: the published repository does not have it yet. Rows below that name the
+branch were measured there, on the same code `main` now holds.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -334,7 +335,9 @@ now names the constraint it must hit, and the migration runs down and up cleanly
 
 **Not done, by decision or by scope.** No real agent has run with setup and the verifier closed. No
 image with the agent already installed. Nothing flags a run whose attempts ran different releases.
-The development database is still at migration 0005 until `make up` is run on this branch.
+The development database was migrated to 0006 right after the merge, with a dump taken first
+(`.data/backups/aes-before-0006-20261206.dump`): its 176 attempts are unchanged, and each has NULL in
+both new columns, the real trial included. That is what "not recorded" looks like.
 
 ## Independent review of M6
 
@@ -590,7 +593,7 @@ while leaving its Harbor process running.
 - The worker's copy of a task for a networked agent (`.data/jobs/<job>.task`) stays on disk, like the
   rest of a job's output. Repeated judging or dry-run requests add rows to append-only tables.
 - A second `aes judge run` reports already scored assessments as scored again, though nothing was asked.
-- The development database is at migration 0005 and holds the dry-run rows measured above. Since
+- The development database is at migration 0006 and holds the dry-run rows measured above. Since
   2026-12-06 it also holds the dataset `pilot-canary` v1 (one task), the agent
   `codex-signin-gpt-6.2-sol`, the experiments `pilot-stage-a-1` and `first-result`, and a consent that
   was granted and revoked. Because that agent's one trial recorded a cost, the amount check has a real
