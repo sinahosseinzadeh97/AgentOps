@@ -168,5 +168,5 @@ In the order they would matter for the next real run.
    and pin the agent's version per run.
 5. **A cost per try and a bound inside a running trial**, so that paid trials can be retried.
 6. **A login on the API** before anything but one person on one machine uses it.
-7. **Merge and anything public**: Sina's decision. This work is committed on its branch, at his
-   request, and is neither merged into `main` nor pushed. There is no remote.
+7. **A licence.** Everything was merged into `main` and published on 2026-12-06, at Sina's request.
+   No licence has been chosen yet, so the code may be read and not reused.

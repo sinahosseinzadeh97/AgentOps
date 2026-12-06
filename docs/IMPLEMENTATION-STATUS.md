@@ -1,7 +1,7 @@
 # Implementation status
 
-Last updated 2026-12-06, at the cost gate after M6. Committed on branch `m7-pilot-and-report` at
-Sina's request; not merged into `main`, not pushed.
+Last updated 2026-12-06, after the cost gate and M7. Everything is on `main`, published at
+`github.com/sinahosseinzadeh97/AgentOps` at Sina's request.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -159,7 +159,7 @@ about a real agent.
 | M6 judges, agent registry, remaining pages, browser tests | Done 2026-12-05 | `uv run pytest tests/test_judging.py tests/test_consent.py tests/test_api_judging.py`, `uv run pytest -m docker tests/test_e2e_judges.py` and `cd web && npm run browser`, results above |
 | Gate: a measured cost estimate for a paid pilot | Stage A step 1 ran on 2026-12-06 on Sina's "Run stage A": one Codex trial on his ChatGPT sign-in. Stage A's judge step and stage B have not run. Presented 2026-12-06 in `docs/PILOT-GATE.md`. Sina answered "Approve stage A" to a first estimate in another session's conversation the same day (one paid attempt, judged once, $5 on each key). Waiting for his answer in the conversation of the session that runs it | Sina's approval there, naming the stage and the cap |
 
-| M7 pilot and report | Stage A step 1 ran on 2026-12-06 (one real trial). `docs/FINAL-REPORT.md`, `docs/WALKTHROUGH.md` and the README were written from real output. Committed on `m7-pilot-and-report`, not merged. Open: the judge step of stage A, stage B | Real outputs only |
+| M7 pilot and report | Stage A step 1 ran on 2026-12-06 (one real trial). `docs/FINAL-REPORT.md`, `docs/WALKTHROUGH.md` and the README were written from real output. Merged into `main` and published on 2026-12-06. Open: the judge step of stage A, stage B | Real outputs only |
 
 **Where M1 departed from the plan.** It runs on the one validated task, with
 two agents and two attempts, instead of two tasks. Building a second by hand
@@ -444,13 +444,11 @@ while leaving its Harbor process running.
 - The worker does not re-check its lock. If Postgres restarts, the lock is lost
   silently and a second worker could start.
 - The experiment detail response is not paginated.
-- M0 and M1 are committed on `main` (five commits, 2026-12-03). There is no
-  remote, and nothing has been pushed. M2 was committed on `m2-task-builder`
-  and merged into `main` by fast-forward (2026-12-03). M3 was committed on branch
-  `m3-evidence` and merged into `main` by fast-forward (2026-12-04). M4 (`m4-statistics`) and M5
-  (`m5-optimization`) were merged into `main` by fast-forward, together (2026-12-05). M6 was committed on
-  `m6-judges` (`3744d2e`) and merged into `main` by fast-forward the same day (2026-12-05). The gate
-  and M7 were committed on `m7-pilot-and-report` on 2026-12-06 and are not merged.
+- Every milestone is on `main`, and the repository was published on 2026-12-06. Before publication
+  the history of `main` was rewritten once, so that every commit carries the owner's private GitHub
+  address and his learning log, a private file, is in no commit. Commit ids quoted in notes written
+  before that day no longer exist; M6 is `acdbdda`. No licence has been chosen, so the code may be
+  read and not reused.
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).
