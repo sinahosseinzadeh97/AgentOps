@@ -14,3 +14,10 @@ dist/
 .DS_Store
 # Imported tasks and Harbor job output
 .data/
+# Local only, never published: the Obsidian vault opened on this folder, private notes,
+# the owner's learning log and an instruction file another tool left here
+.obsidian/
+/AgentOps/
+/گزارش/
+/AGENTS.md
+docs/LEARNING-LOG.md
