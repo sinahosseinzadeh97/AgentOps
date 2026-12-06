@@ -299,8 +299,9 @@ def test_a_networked_agent_is_given_a_copy_of_the_task_under_harbor_s_network_po
 
     copy = restricted_task(get_settings(), attempt, 0)
 
-    assert tomllib.loads((copy / "task.toml").read_text())["agent"]["network_mode"] == "no-network"
-    assert "network_mode" not in tomllib.loads((stored / "task.toml").read_text())["agent"]
+    restricted, original = (tomllib.loads((task / "task.toml").read_text()) for task in (copy, stored))
+    for table in ("environment", "agent", "verifier"):  # setup, the agent and the verifier
+        assert restricted[table]["network_mode"] == "no-network" and "network_mode" not in original[table]
     assert dir_digest(stored) == before == attempt.task_version.digest  # the stored task is untouched
     assert copy.is_relative_to(get_settings().jobs_dir) and not copy.is_relative_to(get_settings().task_store)
     assert {p.name for p in copy.iterdir()} == {p.name for p in stored.iterdir()}
@@ -337,7 +338,7 @@ def test_a_task_without_an_agent_table_gets_one_and_a_task_already_under_the_pol
         assert tomllib.loads(under_policy(config))["agent"] == expected
     assert tomllib.loads(under_policy('[agent]\nuser = "coder"\n[verifier]\nuser = "root"\n'))[
         "verifier"
-    ] == {"user": "root"}
+    ] == {"user": "root", "network_mode": "no-network"}
 
 
 def test_the_worker_leaves_a_refused_trial_unlaunched_with_the_reason(

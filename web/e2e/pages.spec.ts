@@ -21,6 +21,7 @@ test('the registry says what ran here, and a registered agent carries only the n
   await expect(registered).toContainText('unverified')
   await expect(registered).toContainText('never run here')
   await expect(registered).toContainText('OPENAI_API_KEY')
+  await expect(registered).toContainText('not pinned') // no version was given, and the row says so
 })
 
 test('a consent is granted and revoked on the settings page, and both are in the audit log', async ({ page }) => {

@@ -38,14 +38,17 @@ from agenteval.api_library import router as library_router
 from agenteval.api_optimization import router as optimization_router
 from agenteval.api_registry import router as registry_router
 from agenteval.api_shared import (
+    AGENT_VERSION_FIELD,
     ERROR_RESPONSES,
     EXPERIMENT_TREE,
+    PHASES_FIELD,
     AgentOut,
     Limit,
     MetricOut,
     MetricRateOut,
     Offset,
     Page,
+    PhasesOut,
     SessionDep,
     agent_out,
     metric_out,
@@ -158,6 +161,8 @@ class AttemptOut(BaseModel):
     state: str
     try_no: int
     network_enforcement: str | None
+    network_phases: PhasesOut | None = PHASES_FIELD
+    agent_version: str | None = AGENT_VERSION_FIELD
     exception_type: str | None
     scores: dict[str, float | None] = Field(description="One entry per evaluator; null means not recorded.")
     solved: bool | None = Field(
@@ -222,6 +227,7 @@ def _attempt_out(attempt: Attempt) -> AttemptOut:
     return AttemptOut(
         id=attempt.id, task_key=attempt.task_version.task_key, attempt_no=attempt.attempt_no, state=attempt.state,
         try_no=attempt.try_no, network_enforcement=attempt.network_enforcement,
+        network_phases=attempt.network_phases, agent_version=attempt.agent_version,
         exception_type=attempt.exception_type, scores=attempt_scores(attempt),
         solved=next(outcome.value for outcome in outcomes if outcome.name == SOLVED),
         metrics=[metric_out(outcome) for outcome in outcomes],

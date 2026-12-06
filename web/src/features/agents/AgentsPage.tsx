@@ -23,15 +23,22 @@ const api = {
 }
 
 const CELL = 'py-2 pr-4 align-top'
-const EMPTY: AgentCreate = { name: '', harbor_agent: '', model: '', provider: '', credential_env: '', registered_by: '' }
-const FIELDS: { key: keyof AgentCreate; label: string; hint: string }[] = [
+const EMPTY: AgentCreate = { name: '', harbor_agent: '', model: '', provider: '', credential_env: '', registered_by: '', version: '' }
+const FIELDS: { key: keyof AgentCreate; label: string; hint: string; optional?: boolean }[] = [
   { key: 'name', label: 'Name', hint: 'lowercase letters, digits, . _ -' },
   { key: 'harbor_agent', label: 'Harbor agent', hint: "one of Harbor's own agents, such as codex" },
   { key: 'model', label: 'Model', hint: 'as the agent names it' },
   { key: 'provider', label: 'Provider', hint: 'who it sends data to, such as openai' },
   { key: 'credential_env', label: 'Credential variable', hint: 'the NAME of the variable, such as OPENAI_API_KEY. Never the value.' },
   { key: 'registered_by', label: 'Your name', hint: 'recorded in the audit log' },
+  { key: 'version', label: 'Version (optional)', hint: "the release of the agent's tool every trial installs, such as 0.174.0. Left empty, each trial installs whatever is newest that day.", optional: true },
 ]
+
+/** The pinned release of an agent's tool. An agent Harbor installs without one is flagged, never called "latest". */
+function Pinned({ agent }: { agent: RegistryAgent }) {
+  if (agent.version) return <span className="font-mono text-[12px]">{agent.version}</span>
+  return agent.kind === 'real' ? <Flag>not pinned</Flag> : <Unavailable reason="installs no tool" />
+}
 
 /** What was actually run here, in words. A label alone proves nothing. */
 function RanHere({ agent }: { agent: RegistryAgent }) {
@@ -41,13 +48,14 @@ function RanHere({ agent }: { agent: RegistryAgent }) {
 
 function AgentRows({ agents }: { agents: RegistryAgent[] }) {
   return (
-    <DataTable headings={['Agent', 'Verification', 'Ran here', 'Model', 'Provider', 'Credential', 'Configuration hash']}>
+    <DataTable headings={['Agent', 'Verification', 'Ran here', 'Model', 'Version', 'Provider', 'Credential', 'Configuration hash']}>
       {agents.map((agent) => (
         <tr key={agent.id} className="border-t border-line">
           <th scope="row" className={`${CELL} text-left font-medium`}>{agent.name}<KindLabel kind={agent.kind} /></th>
           <td className={CELL}>{agent.verification === 'verified' ? agent.verification : <Flag>{agent.verification}</Flag>}</td>
           <td className={CELL}><RanHere agent={agent} /></td>
           <td className={`${CELL} font-mono text-[12px]`}>{agent.model ?? <Unavailable reason="calls no model" />}</td>
+          <td className={CELL}><Pinned agent={agent} /></td>
           <td className={CELL}>{agent.provider ?? <Unavailable reason="sends data to nobody" />}</td>
           <td className={`${CELL} font-mono text-[12px]`}>{agent.credential_env ?? <Unavailable reason="needs no credential" />}</td>
           <td className={`${CELL} font-mono text-[11px] text-muted`} title={agent.config_hash}>{agent.config_hash.slice(0, 12)}</td>
@@ -69,15 +77,15 @@ function RegisterForm({ onClose }: { onClose: () => void }) {
   })
   function submit(event: FormEvent): void {
     event.preventDefault()
-    register.mutate(form)
+    register.mutate({ ...form, version: form.version || null })
   }
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-4" aria-label="Register a model agent">
       <Notice>Registering runs nothing and sends nothing. The agent is recorded as unverified until it has run here.</Notice>
-      {FIELDS.map(({ key, label, hint }) => (
+      {FIELDS.map(({ key, label, hint, optional }) => (
         <div key={key} className="flex flex-col gap-1.5">
           <label htmlFor={`agent-${key}`} className="text-muted">{label}</label>
-          <input id={`agent-${key}`} className={FIELD} value={form[key]} required autoComplete="off"
+          <input id={`agent-${key}`} className={FIELD} value={form[key] ?? ''} required={!optional} autoComplete="off"
             onChange={(event) => setForm({ ...form, [key]: event.target.value })} aria-describedby={`agent-${key}-hint`} />
           <p id={`agent-${key}-hint`} className="text-[12px] text-dim">{hint}</p>
         </div>

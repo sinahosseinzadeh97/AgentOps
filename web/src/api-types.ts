@@ -1149,6 +1149,11 @@ export interface components {
             provider: string;
             /** Registered By */
             registered_by: string;
+            /**
+             * Version
+             * @description The release of the agent's tool to install in every trial, such as 0.174.0. Left out, nothing is pinned.
+             */
+            version?: string | null;
         };
         /** AgentFailures */
         AgentFailures: {
@@ -1188,6 +1193,11 @@ export interface components {
             takes_instructions: boolean;
             /** Verification */
             verification: string;
+            /**
+             * Version
+             * @description The release of the agent's tool that every trial installs. Null: none is pinned, and an agent Harbor installs is then whatever is newest on the day of each trial.
+             */
+            version: string | null;
         };
         /** AgentRegistryOut */
         AgentRegistryOut: {
@@ -1243,6 +1253,11 @@ export interface components {
             trials_finished: number;
             /** Verification */
             verification: string;
+            /**
+             * Version
+             * @description The release of the agent's tool that every trial installs. Null: none is pinned, and an agent Harbor installs is then whatever is newest on the day of each trial.
+             */
+            version: string | null;
         };
         /** ArtifactContent */
         ArtifactContent: {
@@ -1348,6 +1363,16 @@ export interface components {
         /** AttemptDetail */
         AttemptDetail: {
             agent: components["schemas"]["AgentOut"];
+            /**
+             * Agent Version
+             * @description The agent's version in this trial, as Harbor recorded it: what the installed tool reported, or for a pinned agent the version Harbor was asked to install. Null: not recorded.
+             */
+            agent_version: string | null;
+            /**
+             * Agent Version Logged
+             * @description The agent's version as its stored trajectory names it: the tool's own word, written during the run. For a pinned agent `agent_version` is the version Harbor was asked to install, so this is the independent reading. Null without a trajectory.
+             */
+            agent_version_logged: string | null;
             /** Artifacts */
             artifacts: components["schemas"]["ArtifactOut"][];
             /** Attempt No */
@@ -1381,6 +1406,8 @@ export interface components {
             metrics: components["schemas"]["MetricOut"][];
             /** Network Enforcement */
             network_enforcement: string | null;
+            /** @description Null when the trial was not launched, or was recorded before phases were: until 2026-12-06 `harbor-policy` covered the agent's phase only. */
+            network_phases: components["schemas"]["PhasesOut"] | null;
             /** Policies */
             policies: components["schemas"]["PolicyResultOut"][];
             /**
@@ -1412,6 +1439,11 @@ export interface components {
         };
         /** AttemptOut */
         AttemptOut: {
+            /**
+             * Agent Version
+             * @description The agent's version in this trial, as Harbor recorded it: what the installed tool reported, or for a pinned agent the version Harbor was asked to install. Null: not recorded.
+             */
+            agent_version: string | null;
             /** Attempt No */
             attempt_no: number;
             /** Cost Usd */
@@ -1436,6 +1468,8 @@ export interface components {
             n_output_tokens: number | null;
             /** Network Enforcement */
             network_enforcement: string | null;
+            /** @description Null when the trial was not launched, or was recorded before phases were: until 2026-12-06 `harbor-policy` covered the agent's phase only. */
+            network_phases: components["schemas"]["PhasesOut"] | null;
             /**
              * Scores
              * @description One entry per evaluator; null means not recorded.
@@ -2872,6 +2906,35 @@ export interface components {
             every_one: components["schemas"]["Estimate"];
             /** K */
             k: number;
+        };
+        /** PhaseOut */
+        PhaseOut: {
+            /**
+             * Hosts
+             * @description Hosts this worker opened beside the policy.
+             */
+            hosts: string[];
+            /**
+             * Model Host
+             * @description True when Harbor was left to open the host of the agent's model itself, beside `hosts`. Only ever in the agent's phase. Which host that is, is Harbor's choice and is not recorded.
+             */
+            model_host: boolean;
+            /**
+             * Policy
+             * @description `none`: no network interface at all. `no-network`: Harbor's policy, nothing but `hosts`.
+             * @enum {string}
+             */
+            policy: "none" | "no-network";
+        };
+        /**
+         * PhasesOut
+         * @description What each phase of a trial was launched under.
+         */
+        PhasesOut: {
+            agent: components["schemas"]["PhaseOut"];
+            /** @description While the agent is set up, and between phases. */
+            setup: components["schemas"]["PhaseOut"];
+            verifier: components["schemas"]["PhaseOut"];
         };
         /** PolicyOut */
         PolicyOut: {

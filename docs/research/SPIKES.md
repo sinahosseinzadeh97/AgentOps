@@ -19,6 +19,8 @@ a project-local environment. Python 3.12.12.
 | S6 | Can a non-root agent fake a pass without fixing the bug? | Not with planted score files, a background writer or a fake `python3`. Exit-0 forgery **did** work until the test commands were hardened. |
 | S7 | Can a trial reach this machine's API, which has no login and serves verifier output? (measured 2026-12-05, `spikes/host_api_reach.sh`) | **On an open network, yes**: `host.docker.internal` (192.168.65.254) answered `GET /health` once the request carried `Host: 127.0.0.1:<port>`. Under Harbor's `no-network` policy and under an `allowlist` of two model hosts: no, on all three targets tried (the two Docker names and the default gateway). |
 | S8 | What would a paid pilot be given, and what would a model judge be sent? (measured 2026-12-06, `spikes/pilot_measure.py`, nothing sent) | The 11 instructions are 4,616 bytes; a task's workspace is 7,877 to 34,964 bytes. The payloads a model judge would get for 55 stored attempts are 121 requests and about 350 kB, 3.9 bytes a token under `cl100k_base`. What an agent itself uses cannot be measured without running it. See `docs/PILOT-GATE.md`. |
+| S7, again | In which phase of a trial is the API reachable, and what else? (measured 2026-12-06, the same script, now probing from four places: `tests/reach.py`) | With no policy: in every phase. With Harbor's policy on the agent's phase only, as the worker applied it: **still during setup, from the verifier's suite, and from a process the agent left behind**; only the agent's own phase was blocked. With the worker's own copy of the task (`[environment]`, `[agent]` and `[verifier]` closed): in none, 0 of 10 tries from the left-behind process; with Codex's install hosts opened for setup as the worker opens them: in none, 0 of 29. In that last mode `github.com` was reachable during setup and **from the left-behind process between phases (6 of 29 tries)**, and not in the agent's phase or the verifier's. A client naming `github.com` in its Host header did not reach the API, and one naming it in a TLS handshake to another site's address was answered by `github.com`. The verifier graded in all four trials. |
+| S9 | Does Harbor's own install of a real agent work with setup closed except for named hosts, and does a pinned version install? (measured 2026-12-06, `spikes/agent_install.sh`, Harbor's `--install-only`: no agent started, no model called, no credential passed) | Codex needs `deb.debian.org`, `raw.githubusercontent.com`, `github.com`, `nodejs.org` and `registry.npmjs.org`: without `github.com` the install stops at `fatal: unable to access 'https://github.com/nvm-sh/nvm.git/'`. Pinned to 0.173.0 while the newest release was 0.174.0, Harbor recorded 0.173.0 and the installed tool, asked in a copy of the stopped container with no network, said `codex-cli 0.173.0`; not pinned, Harbor recorded 0.174.0. Claude Code needs `deb.debian.org` and `downloads.claude.ai`: with neither, `E: Unable to locate package procps`; pinned to 2.1.337, Harbor recorded 2.1.337 and the tool said `2.1.337 (Claude Code)`. An agent with no listed host (`aider`) fails at its first download, and the script says so. |
 
 ## Findings that changed the design
 
@@ -47,6 +49,13 @@ gives Harbor a copy of the task whose agent phase is `no-network` (ADR 0014), an
 `tests/test_e2e_judges.py` runs the same probe through the worker's own command: blocked, and the
 verifier still grades. Measured with the fixture agent. That Harbor then allows a real agent's
 inference host is not verified.
+
+**S7, measured again on 2026-12-06, changed the worker again.** The policy of ADR 0014 covered the
+agent's phase, and the probe had only ever run there. Run from four places, it reached the API in
+three of them. The worker's copy of a task now closes setup, the agent's phase and the verifier's
+(ADR 0017), setup is opened only to the hosts S9 measured, and `tests/test_e2e_judges.py` runs the
+four-place probe through the worker's own command: blocked everywhere, and the verifier still grades.
+Run against the old policy, the same test fails with the three open phases in its output.
 
 ## Not verified
 

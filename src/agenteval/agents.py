@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agenteval.harbor import INSTALL_HOSTS
 from agenteval.models import AgentConfig
 from agenteval.redaction import named_like_a_credential
 
@@ -94,6 +95,12 @@ _HARBOR_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 _PROVIDER = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")
 _ENV = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 MAX_MODEL = 120
+# Three numbers and an optional suffix, as npm and both vendors publish. Harbor writes the version into a
+# shell command it runs in the container and reads a value like `1.10` as a number, so nothing looser is
+# taken. The API's request model uses the same pattern.
+_NUMBER = "(?:0|[1-9][0-9]{0,5})"
+VERSION_PATTERN = rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-[0-9A-Za-z]{{1,20}}(?:\.[0-9A-Za-z]{{1,20}}){{0,3}})?"
+_VERSION = re.compile(VERSION_PATTERN)
 
 
 def _refuse(message: str, code: str = "agent_refused") -> Exception:
@@ -104,17 +111,25 @@ def _refuse(message: str, code: str = "agent_refused") -> Exception:
 
 def register_agent(
     session: Session, *, name: str, harbor_agent: str, model: str, provider: str, credential_env: str,
-    registered_by: str,
+    registered_by: str, version: str | None = None,
 ) -> AgentConfig:  # fmt: skip
     """Record a model-backed agent. It is unverified: nothing here has run it, and registering runs nothing.
 
-    Its credential is named, never given: only the name of an environment variable is stored.
+    Its credential is named, never given: only the name of an environment variable is stored. `version`
+    pins the release of the agent's tool that Harbor installs in every trial; without it each trial
+    installs whatever is newest that day, and the configuration says so by having none.
     """
     registered_by = registered_by.strip()
     if not _NAME.match(name):
         raise _refuse("an agent's name is lowercase letters, digits, . _ and -, at most 60 characters")
     if not _HARBOR_NAME.match(harbor_agent) or harbor_agent in ("oracle", "nop"):
         raise _refuse("a registered agent names one of Harbor's own model-backed agents, such as codex")
+    if harbor_agent not in INSTALL_HOSTS:
+        # Setup is closed to every host that is not listed for the agent, so this one could never be installed.
+        raise _refuse(
+            f"nobody has measured what Harbor's install of {harbor_agent} downloads from: run "
+            f"spikes/agent_install.sh {harbor_agent} and add its hosts to harbor.INSTALL_HOSTS"
+        )
     if not 1 <= len(model) <= MAX_MODEL or model != model.strip():
         raise _refuse(f"a model is named in 1 to {MAX_MODEL} characters")
     if not _PROVIDER.match(provider):
@@ -127,12 +142,15 @@ def register_agent(
         )
     if not 1 <= len(registered_by) <= 80:
         raise _refuse("registered_by is a name of 1 to 80 characters")
+    if version is not None and not _VERSION.fullmatch(version):
+        raise _refuse("a version is three numbers, such as 0.174.0, with an optional -suffix; never `latest`")
     if session.scalar(select(AgentConfig.id).where(AgentConfig.name == name)):
         raise _refuse(
             f"an agent named {name} is already recorded: a configuration never changes", "agent_exists"
         )
     return add_agent(
-        session, name=name, kind="real", harbor_agent=harbor_agent, kwargs={}, model=model, needs_network=True,
+        session, name=name, kind="real", harbor_agent=harbor_agent, model=model, needs_network=True,
+        kwargs={"version": version} if version else {},
         provider=provider, credential_env=credential_env, registered_by=registered_by,
     )  # fmt: skip
 

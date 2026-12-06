@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agenteval import __version__, consent, judges
-from agenteval.agents import register_agent
+from agenteval.agents import VERSION_PATTERN, register_agent
 from agenteval.api_shared import ERROR_RESPONSES, AgentOut, Limit, Offset, Page, SessionDep, agent_out, page
 from agenteval.config import get_settings
 from agenteval.metrics import GRADED_STATE
@@ -65,6 +65,12 @@ class AgentCreate(BaseModel):
         pattern=r"^[A-Z][A-Z0-9_]{0,63}$", description="The NAME of the variable that holds the credential."
     )
     registered_by: Person
+    version: str | None = Field(
+        default=None,
+        pattern=f"^{VERSION_PATTERN}$",
+        description="The release of the agent's tool to install in every trial, such as 0.174.0. "
+        "Left out, nothing is pinned.",
+    )
 
 
 class ConsentOut(BaseModel):

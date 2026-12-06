@@ -33,7 +33,15 @@ from agenteval.db import get_engine, session_scope
 from agenteval.evidence import Evidence
 from agenteval.experiments import ExperimentError, roll_up
 from agenteval.guardian import Policy, PolicyError, load_policy, policies_for
-from agenteval.harbor import HarborRunner, TrialOutcome, TrialSpec, network_enforcement
+from agenteval.harbor import (
+    INSTALL_HOSTS,
+    POLICY,
+    HarborRunner,
+    TrialOutcome,
+    TrialSpec,
+    network_enforcement,
+    network_phases,
+)
 from agenteval.metrics import JUDGES
 from agenteval.models import AgentConfig, Attempt, AttemptEvent, EvaluatorResult, Experiment, Job, Run
 from agenteval.queue import claim, enqueue
@@ -87,45 +95,64 @@ def write_instructions(settings: Settings, attempt: Attempt, try_no: int) -> Pat
     return path
 
 
-_AGENT_TABLE = re.compile(r"^\[agent\][ \t]*$", re.MULTILINE)
-AGENT_POLICY = "no-network"  # Harbor's name for: nothing but the agent's own inference host
+# Where Harbor reads a policy from: [environment] is what the container starts with, and holds while the
+# agent is set up and between phases; [agent] and [verifier] are those two phases.
+POLICY_TABLES = ("environment", "agent", "verifier")
 
 
-def under_policy(config: str) -> str:
-    """A task.toml whose agent phase runs under Harbor's `no-network` policy. ValueError when it cannot.
-
-    Nothing else is accepted for an agent that needs the network. A task's own allow-list could name this
-    machine, and a policy set per step overrides the agent's, so a task with either is not launched.
-    """
-    task = tomllib.loads(config)
-    if "steps" in task:
-        raise ValueError("a task with steps sets its network policy per step, which is not supported here")
-    declared = task.get("agent", {})
+def _closed(config: str, table: str) -> str:
+    """`config` with `network_mode = "no-network"` in `[table]`. ValueError when that cannot be had."""
+    declared = tomllib.loads(config).get(table, {})
     if not isinstance(declared, dict) or "network_mode" not in declared:
-        line = f'network_mode = "{AGENT_POLICY}"'
-        config, placed = _AGENT_TABLE.subn(lambda found: f"{found.group(0)}\n{line}", config, count=1)
+        line = f'network_mode = "{POLICY}"'
+        header = re.compile(rf"^\[{table}\][ \t]*$", re.MULTILINE)
+        config, placed = header.subn(lambda found: f"{found.group(0)}\n{line}", config, count=1)
         if not placed:
             if declared:
-                raise ValueError("the agent's network policy cannot be set in this task.toml")
-            config += f"\n[agent]\n{line}\n"
-    applied = tomllib.loads(config).get("agent")
+                raise ValueError(f"the network policy of [{table}] cannot be set in this task.toml")
+            config += f"\n[{table}]\n{line}\n"
+    applied = tomllib.loads(config).get(table)
     mode = applied.get("network_mode") if isinstance(applied, dict) else None
-    if mode is None:  # the line landed somewhere that is not the agent's table
-        raise ValueError("the agent's network policy cannot be set in this task.toml")
-    if mode != AGENT_POLICY or "allowed_hosts" in applied:
+    if mode is None:  # the line landed somewhere that is not the table
+        raise ValueError(f"the network policy of [{table}] cannot be set in this task.toml")
+    if mode != POLICY or "allowed_hosts" in applied:
+        asked = f"asks for {mode!r}" if mode != POLICY else "lists hosts of its own"
         raise ValueError(
-            f"an agent that needs the network runs only under {AGENT_POLICY!r}: the task asks for {mode!r}"
+            f"an agent that needs the network runs only under {POLICY!r} in every phase: "
+            f"the task {asked} in [{table}]"
         )
     return config
 
 
-def restricted_task(settings: Settings, attempt: Attempt, try_no: int) -> Path:
-    """A copy of the stored task whose agent phase runs under Harbor's own network policy.
+def under_policy(config: str) -> str:
+    """A task.toml whose every phase runs under Harbor's `no-network` policy. ValueError when it cannot.
 
-    For an agent that needs its model's host. Harbor allows that host by itself once a policy is set;
-    with none, the trial is on an open network and reaches this machine's API through
-    `host.docker.internal` (measured in spikes/host_api_reach.sh). The stored task is not touched: its
-    digest was checked just before, and the copy differs from it by this one line.
+    Setup, the agent and the verifier: with any of them left open, the container reaches this machine's
+    API in that phase, and a process the agent left behind reaches it between phases (measured in
+    spikes/host_api_reach.sh). Nothing else is accepted for an agent that needs the network. A task's
+    own allow-list could name this machine, a policy set per step overrides these, and a verifier in a
+    container of its own starts on that container's network: a task with any of them is not launched.
+    """
+    task = tomllib.loads(config)
+    if "steps" in task:
+        raise ValueError("a task with steps sets its network policy per step, which is not supported here")
+    verifier = task.get("verifier")
+    if isinstance(verifier, dict) and (
+        "environment" in verifier or verifier.get("environment_mode", "shared") != "shared"
+    ):
+        raise ValueError("a task whose verifier runs in an environment of its own is not supported here")
+    for table in POLICY_TABLES:
+        config = _closed(config, table)
+    return config
+
+
+def restricted_task(settings: Settings, attempt: Attempt, try_no: int) -> Path:
+    """A copy of the stored task whose every phase runs under Harbor's own network policy.
+
+    For an agent that needs its model's host. Harbor allows that host by itself in the agent's phase
+    once a policy is set; with none, the trial is on an open network and reaches this machine's API
+    through `host.docker.internal`. The stored task is not touched: its digest was checked just before,
+    and the copy differs from it by one line in each of three tables.
 
     ValueError when the policy cannot be put into the task. Such a trial is not launched.
     """
@@ -143,6 +170,12 @@ def launch_problem(session: Session, agent: AgentConfig) -> str | None:
         clear_agent(session, agent)
     except ExperimentError as refused:
         return f"{refused.code}: {refused.message}"
+    if agent.kind == "real" and agent.harbor_agent not in INSTALL_HOSTS:
+        # Setup is closed to every other host. A failed install would be a launched paid trial without a cost.
+        return (
+            f"nobody has measured what Harbor's install of {agent.harbor_agent} downloads from: run "
+            "spikes/agent_install.sh and add its hosts to harbor.INSTALL_HOSTS"
+        )
     if agent.credential_env and not os.environ.get(agent.credential_env):
         return f"the credential variable {agent.credential_env} is not set for the worker"
     if agent.credential_env in LOGIN_FILES and not Path(os.environ[agent.credential_env]).is_file():
@@ -268,6 +301,7 @@ def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancel
             session, Attempt, attempt.id, "finished", finished_at=now, exception_type=outcome.exception_type,
             trial_dir=str(outcome.trial_dir), n_input_tokens=outcome.n_input_tokens,
             n_cache_tokens=outcome.n_cache_tokens, n_output_tokens=outcome.n_output_tokens, cost_usd=outcome.cost_usd,
+            agent_version=outcome.agent_version,
         )  # fmt: skip
         transition(session, Job, job.id, "succeeded", finished_at=now)
         ended, reason = "finished", None
@@ -291,6 +325,7 @@ def record(session: Session, job_id: uuid.UUID, outcome: TrialOutcome, *, cancel
             "infra_failed",
             finished_at=now,
             exception_type=outcome.exception_type,
+            agent_version=outcome.agent_version,
         ):
             ended = "infra_failed"
     if ended:
@@ -406,6 +441,7 @@ def execute(runner: HarborRunner, job_id: uuid.UUID) -> None:
             "running",
             started_at=_now(),
             network_enforcement=network_enforcement(spec) if spec else None,
+            network_phases=network_phases(spec) if spec else None,
             exception_type=None,
         )
         if not started:  # cancelled between queueing and now

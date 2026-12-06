@@ -64,6 +64,7 @@ def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     adding.add_argument("--model", required=True)
     adding.add_argument("--provider", required=True)
     adding.add_argument("--credential-env", required=True, help="the NAME of the variable, never its value")
+    adding.add_argument("--version", help="the release of the agent's tool to install in every trial")
     adding.add_argument("--by", required=True)
 
     commands.add_parser("audit", help="what people decided, newest first").add_argument(
@@ -142,13 +143,22 @@ def _consent(session: Session, args: argparse.Namespace) -> None:
                 print(f"{row.id}  {row.provider}  {row.data_class}  granted by {row.granted_by}  {state}")
 
 
+def _pin(agent: AgentConfig) -> str:
+    """Never "latest": an agent without a pinned version installs whatever is newest on the day."""
+    version = agent.kwargs.get("version")
+    return f"version {version}" if version else "version not pinned"
+
+
 def _agent(session: Session, args: argparse.Namespace) -> None:
     if args.action == "add":
         made = register_agent(
             session, name=args.name, harbor_agent=args.harbor_agent, model=args.model, provider=args.provider,
-            credential_env=args.credential_env, registered_by=args.by,
+            credential_env=args.credential_env, registered_by=args.by, version=args.version,
         )  # fmt: skip
-        print(f"agent {made.name} ({made.kind}, {made.verification}), credential in {made.credential_env}")
+        print(
+            f"agent {made.name} ({made.kind}, {made.verification}), credential in {made.credential_env}, "
+            f"{_pin(made)}"
+        )
         return
     finished = dict(
         session.execute(
@@ -162,6 +172,7 @@ def _agent(session: Session, args: argparse.Namespace) -> None:
         print(
             f"{agent.name}  {agent.kind}  {agent.verification}  {agent.config_hash[:12]}  "
             f"{finished.get(agent.id, 0)} graded trial(s) here"
+            + (f"  {_pin(agent)}" if agent.kind == "real" else "")
         )
 
 

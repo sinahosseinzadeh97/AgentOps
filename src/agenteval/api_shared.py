@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Iterable, Iterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query
 from pydantic import BaseModel, Field
@@ -81,6 +81,39 @@ class AgentOut(BaseModel):
     takes_instructions: bool = Field(
         description="Reads an instruction file, so a run of it can carry a bundle."
     )
+    version: str | None = Field(
+        description="The release of the agent's tool that every trial installs. Null: none is pinned, and "
+        "an agent Harbor installs is then whatever is newest on the day of each trial."
+    )
+
+
+class PhaseOut(BaseModel):
+    policy: Literal["none", "no-network"] = Field(
+        description="`none`: no network interface at all. `no-network`: Harbor's policy, nothing but `hosts`."
+    )
+    hosts: list[str] = Field(description="Hosts this worker opened beside the policy.")
+    model_host: bool = Field(
+        description="True when Harbor was left to open the host of the agent's model itself, beside "
+        "`hosts`. Only ever in the agent's phase. Which host that is, is Harbor's choice and is not recorded."
+    )
+
+
+class PhasesOut(BaseModel):
+    """What each phase of a trial was launched under."""
+
+    setup: PhaseOut = Field(description="While the agent is set up, and between phases.")
+    agent: PhaseOut
+    verifier: PhaseOut
+
+
+PHASES_FIELD = Field(
+    description="Null when the trial was not launched, or was recorded before phases were: until "
+    "2026-12-06 `harbor-policy` covered the agent's phase only."
+)
+AGENT_VERSION_FIELD = Field(
+    description="The agent's version in this trial, as Harbor recorded it: what the installed tool "
+    "reported, or for a pinned agent the version Harbor was asked to install. Null: not recorded."
+)
 
 
 class MetricOut(BaseModel):
@@ -119,6 +152,7 @@ def agent_out(agent: AgentConfig) -> AgentOut:
         model=agent.model,
         verification=agent.verification,
         takes_instructions=takes_instructions(agent),
+        version=version if isinstance(version := agent.kwargs.get("version"), str) else None,
     )
 
 

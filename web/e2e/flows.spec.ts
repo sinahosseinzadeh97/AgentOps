@@ -36,6 +36,11 @@ test('create and start an experiment', async ({ page }) => {
 test("read an attempt's evidence", async ({ page }) => {
   await openAttempt(page, 'evidence-fixture-wrong-fix')
   await expect(page.getByText('Deterministic reference execution')).toBeVisible()
+  // The version Harbor recorded, and a flag because the trajectory's own word differs from it.
+  await expect(page.getByText(/agent version: 2/)).toBeVisible()
+  await expect(page.getByText('its own log says 1')).toBeVisible()
+  // This stand-in attempt was never launched, so what its phases ran under is not recorded: a dash.
+  await expect(page.getByText('not recorded for this attempt')).toBeAttached()
 
   await page.getByRole('button', { name: 'Trace' }).click()
   await expect(page.getByText('env | sort').first()).toBeVisible()

@@ -336,8 +336,12 @@ Stated plainly. None of these is fixed by the pilot; several are what the pilot 
 - **The policy covers the agent's phase only.** While Harbor installs Codex, and again while the
   verifier runs, the container is on the task's baseline network, which is open: it can reach the
   internet and this machine. The API will be off during the pilot; Postgres has to stay up.
+  *Closed later the same day, after the trial (ADR 0017): measured on real containers, then every
+  phase put under the policy. The trial recorded above ran before that.*
 - **Codex is not pinned**: every trial installs the newest release. The version each trial got is
   recorded by Harbor; two trials can differ.
+  *Closed later the same day (ADR 0018): a version can be pinned at registration and the one that ran
+  is recorded on the attempt. The agent of the trial above stays unpinned.*
 - **A real agent's trajectory was never ingested.** Harbor's Codex agent writes ATIF 1.7. The reader
   accepts 1.0 to 1.8, tested on constructed files; only the fixture agent's 1.8 came from real trials.
 - **The recorded cost is an estimate** from a third party's price table. The report will give OpenAI's

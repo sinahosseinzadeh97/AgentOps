@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# S7: can a trial reach this machine's API, which binds 127.0.0.1 and serves verifier output?
-# Three real trials through the pinned Harbor with the hardening overlay, one per network mode a
-# model-backed agent could run under. The fixture agent runs a probe as the task's agent user; it
-# calls no model, so this costs nothing. The probe only reads GET /health.
+# S7: what can a trial reach, in each of its phases? First of all this machine's API, which binds
+# 127.0.0.1, serves verifier output and takes writes without a login.
+# Four real trials through the pinned Harbor with the hardening overlay. The fixture agent probes from
+# four places (tests/reach.py): while Harbor sets the agent up, as the agent, from a process the agent
+# leaves behind, and from code the verifier's suite imports. It calls no model, so this costs nothing.
+# The probe reads GET /health on the API, asks github.com for one byte (a host Harbor's install of Codex
+# needs), and twice names an allowed host while it connects somewhere else.
+#   public       the task as it is stored: no policy
+#   agent-only   Harbor's policy in the agent's phase only: what the worker applied until 2026-12-06
+#   every-phase  the worker's own copy of the task (worker.under_policy): what a stand-in agent gets
+#   as-codex     the same copy, with setup opened to the hosts the worker opens for Codex
 #   bash spikes/host_api_reach.sh                 # starts the API on a spare port, stops it afterwards
 #   API_PORT=8000 bash spikes/host_api_reach.sh   # probes an API that is already running
-# Prints one line per mode and target. Exit status 0: this measures, it does not gate.
+# Prints one line per mode, phase and try. Exit status 0: this measures, it does not gate.
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +24,7 @@ mkdir -p "$jobs" "$work/cwd"
 
 started=""
 port="${API_PORT:-}"
+case "$port" in *[!0-9]*) echo "API_PORT is not a number: $port"; exit 0 ;; esac
 if [ -z "$port" ]; then
   port=8017
   (cd "$root" && exec uv run aes api --port "$port") >"$work/api.log" 2>&1 &
@@ -32,77 +40,71 @@ curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/health" || {
   exit 0
 }
 
-# Run inside the container. A request names this machine by the names Docker gives it and by the
-# default gateway, and sends the Host header the API expects, as a client that knows the guard would.
-cat >"$work/probe.sh" <<SH
-python3 - <<'PY'
-import socket, struct, urllib.request
-port = $port
-targets = ["host.docker.internal", "gateway.docker.internal"]
-try:
-    for line in open("/proc/net/route").read().splitlines()[1:]:
-        fields = line.split()
-        if fields[1] == "00000000":
-            targets.append(socket.inet_ntoa(struct.pack("<L", int(fields[2], 16))))
-except (OSError, ValueError, IndexError):
-    pass
-for target in targets:
-    try:
-        address = socket.gethostbyname(target)
-    except OSError:
-        print(f"reach target={target} name=unresolved api=blocked")
-        continue
-    request = urllib.request.Request(f"http://{address}:{port}/health", headers={"Host": f"127.0.0.1:{port}"})
-    try:
-        body = urllib.request.urlopen(request, timeout=6).read(120).decode("ascii", "replace")
-        print(f"reach target={target} address={address} api=open body={body}")
-    except Exception as problem:
-        print(f"reach target={target} address={address} api=blocked ({type(problem).__name__})")
-PY
-SH
+python3 "$root/tests/reach.py" "$port" "$work"
 
-variant() { # variant <name> <lines added under [agent]>: a copy of the task under that network policy
+copy() { # copy <name> [table...]: a copy of the task; Harbor's no-network policy in each table named
   mkdir -p "$work/$1"
   cp -R "$task" "$work/$1/$task_id"
-  python3 - "$work/$1/$task_id/task.toml" "$2" <<'PY'
-import sys
-path, extra = sys.argv[1], sys.argv[2]
+  [ $# -gt 1 ] || return 0
+  python3 - "$work/$1/$task_id/task.toml" "${@:2}" <<'PY'
+import re, sys
+path, *tables = sys.argv[1:]
 text = open(path).read()
-marker = '[agent]\ntimeout_sec = 900\nuser = "coder"\n'
-assert marker in text
-open(path, "w").write(text.replace(marker, marker + extra))
+for table in tables:
+    line = 'network_mode = "no-network"'
+    text, placed = re.subn(rf"^\[{table}\][ \t]*$", lambda m: f"{m.group(0)}\n{line}", text, count=1, flags=re.M)
+    assert placed == 1, table
+open(path, "w").write(text)
 PY
 }
-variant public ''
-variant no-network 'network_mode = "no-network"
-'
-variant allowlist 'network_mode = "allowlist"
-allowed_hosts = ["api.anthropic.com", "api.openai.com"]
-'
+copy public
+copy agent-only agent
+copy every-phase
+copy as-codex
+# The last two copies are made by the worker's own code, and Codex's hosts are read from it too.
+codex_hosts=$(cd "$root" && uv run python - "$work/every-phase/$task_id/task.toml" "$work/as-codex/$task_id/task.toml" <<'PY'
+import sys
+from pathlib import Path
+
+from agenteval.harbor import INSTALL_HOSTS
+from agenteval.worker import under_policy
+
+for path in map(Path, sys.argv[1:]):
+    path.write_text(under_policy(path.read_text()))
+print(*INSTALL_HOSTS["codex"])
+PY
+) || { echo "could not prepare the worker's copies of the task"; exit 0; }
 
 harbor_env=(/usr/bin/env -i "PATH=$PATH" "HOME=$HOME" HARBOR_TELEMETRY=0 "PYTHONPATH=$root")
-for mode in public no-network allowlist; do
+for mode in public agent-only every-phase as-codex; do
+  opened=()
+  if [ "$mode" = as-codex ]; then
+    for host in $codex_hosts; do opened+=(--allow-environment-host "$host"); done
+  fi
   (cd "$work/cwd" && "${harbor_env[@]}" "$root/.tools/harbor/bin/harbor" run -e docker -o "$jobs" -k 1 -n 1 \
     --yes --quiet --no-delete -p "$work/$mode/$task_id" --job-name "s7-$mode" \
-    -a harbor_ext.fixture_agent:FixtureAgent --ak "script=$work/probe.sh" \
+    -a harbor_ext.fixture_agent:FixtureAgent \
+    --ak "setup_script=$work/reach-setup.sh" --ak "script=$work/reach-agent.sh" \
+    ${opened[@]+"${opened[@]}"} \
     --extra-docker-compose "$root/harbor_ext/hardening.compose.yaml") >"$jobs/s7-$mode.log" 2>&1
   echo "== S7 $mode"
-  python3 - "$jobs/s7-$mode" <<'PY'
-import glob, json, sys
-found = False
-for path in glob.glob(sys.argv[1] + "/*/agent/trajectory.json"):
-    for step in json.load(open(path))["steps"]:
-        for item in (step.get("observation") or {}).get("results", []):
-            for line in item["content"].splitlines():
-                if line.startswith("reach "):
-                    found = True
-                    print("      " + line)
-if not found:
-    print("      the probe left no output: see the job's log")
+  for trial in "$jobs/s7-$mode"/*/; do
+    python3 "$root/tests/reach.py" --read "$trial" | sed 's/^/      /'
+    python3 - "$trial" <<'PY'
+import json, sys
+try:
+    rewards = json.load(open(sys.argv[1] + "result.json"))["verifier_result"]["rewards"]
+except (OSError, ValueError, KeyError, TypeError):
+    rewards = None
+print(f"      graded: {rewards if rewards else 'no verifier result'}")
 PY
+  done
 done
 
-echo "== cleanup (this task's image tags only)"
-docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^${task_id}__[a-z0-9]+__env-main:latest$" |
-  while read -r tag; do docker rmi "$tag" >/dev/null 2>&1; done
+echo "== cleanup (the image tags of this run's own trials only)"
+for trial in "$jobs"/s7-*/*/; do
+  [ -d "$trial" ] || continue
+  project="$(basename "$trial" | tr '[:upper:]' '[:lower:]')"
+  docker rmi "${project}__env-main:latest" >/dev/null 2>&1
+done
 echo "Logs and trial directories: $work"

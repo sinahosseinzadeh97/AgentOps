@@ -72,6 +72,19 @@
       "minLength": 1,
       "title": "Registered By",
       "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})(?:-[0-9A-Za-z]{1,20}(?:\\.[0-9A-Za-z]{1,20}){0,3})?$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The release of the agent's tool to install in every trial, such as 0.174.0. Left out, nothing is pinned.",
+      "title": "Version"
      }
     },
     "required": [
@@ -150,6 +163,18 @@
      "verification": {
       "title": "Verification",
       "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The release of the agent's tool that every trial installs. Null: none is pinned, and an agent Harbor installs is then whatever is newest on the day of each trial.",
+      "title": "Version"
      }
     },
     "required": [
@@ -159,7 +184,8 @@
      "harbor_agent",
      "model",
      "verification",
-     "takes_instructions"
+     "takes_instructions",
+     "version"
     ],
     "title": "AgentOut",
     "type": "object"
@@ -250,6 +276,18 @@
      "verification": {
       "title": "Verification",
       "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The release of the agent's tool that every trial installs. Null: none is pinned, and an agent Harbor installs is then whatever is newest on the day of each trial.",
+      "title": "Version"
      }
     },
     "required": [
@@ -260,6 +298,7 @@
      "model",
      "verification",
      "takes_instructions",
+     "version",
      "config_hash",
      "needs_network",
      "provider",
@@ -557,6 +596,30 @@
      "agent": {
       "$ref": "#/components/schemas/AgentOut"
      },
+     "agent_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The agent's version in this trial, as Harbor recorded it: what the installed tool reported, or for a pinned agent the version Harbor was asked to install. Null: not recorded.",
+      "title": "Agent Version"
+     },
+     "agent_version_logged": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The agent's version as its stored trajectory names it: the tool's own word, written during the run. For a pinned agent `agent_version` is the version Harbor was asked to install, so this is the independent reading. Null without a trajectory.",
+      "title": "Agent Version Logged"
+     },
      "artifacts": {
       "items": {
        "$ref": "#/components/schemas/ArtifactOut"
@@ -641,6 +704,17 @@
        }
       ],
       "title": "Network Enforcement"
+     },
+     "network_phases": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhasesOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when the trial was not launched, or was recorded before phases were: until 2026-12-06 `harbor-policy` covered the agent's phase only."
      },
      "policies": {
       "items": {
@@ -729,6 +803,9 @@
      "state",
      "try_no",
      "network_enforcement",
+     "network_phases",
+     "agent_version",
+     "agent_version_logged",
      "exception_type",
      "scores",
      "metrics",
@@ -746,6 +823,18 @@
    },
    "AttemptOut": {
     "properties": {
+     "agent_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The agent's version in this trial, as Harbor recorded it: what the installed tool reported, or for a pinned agent the version Harbor was asked to install. Null: not recorded.",
+      "title": "Agent Version"
+     },
      "attempt_no": {
       "title": "Attempt No",
       "type": "integer"
@@ -830,6 +919,17 @@
       ],
       "title": "Network Enforcement"
      },
+     "network_phases": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhasesOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when the trial was not launched, or was recorded before phases were: until 2026-12-06 `harbor-policy` covered the agent's phase only."
+     },
      "scores": {
       "additionalProperties": {
        "anyOf": [
@@ -889,6 +989,8 @@
      "state",
      "try_no",
      "network_enforcement",
+     "network_phases",
+     "agent_version",
      "exception_type",
      "scores",
      "solved",
@@ -4555,6 +4657,61 @@
      "every_one"
     ],
     "title": "PassK",
+    "type": "object"
+   },
+   "PhaseOut": {
+    "properties": {
+     "hosts": {
+      "description": "Hosts this worker opened beside the policy.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Hosts",
+      "type": "array"
+     },
+     "model_host": {
+      "description": "True when Harbor was left to open the host of the agent's model itself, beside `hosts`. Only ever in the agent's phase. Which host that is, is Harbor's choice and is not recorded.",
+      "title": "Model Host",
+      "type": "boolean"
+     },
+     "policy": {
+      "description": "`none`: no network interface at all. `no-network`: Harbor's policy, nothing but `hosts`.",
+      "enum": [
+       "none",
+       "no-network"
+      ],
+      "title": "Policy",
+      "type": "string"
+     }
+    },
+    "required": [
+     "policy",
+     "hosts",
+     "model_host"
+    ],
+    "title": "PhaseOut",
+    "type": "object"
+   },
+   "PhasesOut": {
+    "description": "What each phase of a trial was launched under.",
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/PhaseOut"
+     },
+     "setup": {
+      "$ref": "#/components/schemas/PhaseOut",
+      "description": "While the agent is set up, and between phases."
+     },
+     "verifier": {
+      "$ref": "#/components/schemas/PhaseOut"
+     }
+    },
+    "required": [
+     "setup",
+     "agent",
+     "verifier"
+    ],
+    "title": "PhasesOut",
     "type": "object"
    },
    "PolicyOut": {

@@ -88,9 +88,12 @@ def keep(session: Session, job: Job, trial: Path) -> None:
 
     No architecture policy is recorded here. The stand-in trials below leave no diff a policy could be
     applied to, and the gate treats a policy without a result as not recorded, which is never a pass.
+    The recorded version is not the one the stand-in trajectory names (1), so that the page has a
+    difference to flag.
     """
     evidence = trials.gather_evidence(session, job, trial)
-    record(session, job.id, TrialOutcome(trial_dir=trial, rewards=trials.PASS), evidence=evidence)
+    outcome = TrialOutcome(trial_dir=trial, rewards=trials.PASS, agent_version="2")
+    record(session, job.id, outcome, evidence=evidence)
     session.commit()
 
 

@@ -179,6 +179,10 @@ class Attempt(Base):
     try_no: Mapped[int] = mapped_column(default=0)
     cancel_requested: Mapped[bool] = mapped_column(default=False)
     network_enforcement: Mapped[str | None]
+    # What each phase was launched under (harbor.network_phases). NULL: not launched, or recorded before
+    # the phases were: until 2026-12-06 `harbor-policy` covered the agent's phase only.
+    network_phases: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    agent_version: Mapped[str | None]  # what the agent's tool reported in this trial; NULL: not recorded
     exception_type: Mapped[str | None]
     trial_dir: Mapped[str | None]
     n_input_tokens: Mapped[int | None] = mapped_column(BigInteger)

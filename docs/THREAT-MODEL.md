@@ -1,6 +1,6 @@
 # Threat model
 
-Version 6, at the cost gate after M6. Scope: a single-user, local-first tool on the developer's
+Version 7, 2026-12-06, after the two gaps the first real trial exposed were closed (ADR 0017, 0018). Scope: a single-user, local-first tool on the developer's
 own machine. It is not a hosted or multi-tenant service.
 
 ## What is protected
@@ -68,7 +68,7 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 | Agent works out the completion token | Derived from the hidden tests and the reference patch, which the agent never receives (ADR 0006) | Tested |
 | A regression task's working version is in history | Intended: that is how a regression is investigated. It is the older version, not the fix commit | Stated |
 | Agent fetches the fix online (agents needing no network) | `network_mode: none` overlay | Tested (S1e) |
-| Agent fetches the fix online (real agents) | Harbor policy allowing only the model host | Known gap: DNS resolves (S1d) |
+| Agent fetches the fix online (real agents) | Harbor's policy in every phase (ADR 0017): the model's host in the agent's phase, the hosts of the agent's own install during setup and between phases, nothing in the verifier's | Known gaps: DNS resolves (S1d). **Between phases a process the agent left behind reaches the install hosts (measured: `github.com`, 6 of 29 tries, with Codex's hosts open), and for Codex they include `github.com`: a task from a public repository is not protected.** The demo repository is not published |
 | Agent edits or weakens existing tests | Protected manifest, restore before grading, `tests-untouched` | Tested (control `edits-tests`) |
 | Agent plants score files or leaves a background process | `test.sh` stops leftover processes and removes planted files; `verify.py` locks `/logs/verifier` | Tested (S6a) |
 | Agent shadows a module the tests import | Workspace last on the import path, `-I -S`; upstream shadow-import control | Tested (control `shadow-imports`) |
@@ -141,7 +141,15 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 | A judge's findings, or the reason a judge failed, carry a secret or markup to the page | Redacted with the worker's known values, bounded, and rendered as text; a failure keeps only the kind of error, never its message or a traceback | Tested for redaction and for the log; rendering as text is by construction |
 | An override is made without a reason, or is edited afterwards | A reason and a name are required (service and CHECK); the table is append-only; a trigger writes each override to the audit log, which is append-only too | Tested through plain SQL |
 | A rubric is edited after judges answered under it | A rubric row never changes; changed content is a new version, and results judges gave under the old one stop being read | Tested |
-| A trial reaches this machine's API, reads verifier output and writes overrides or consents | Measured (`spikes/host_api_reach.sh`): on an open network it can, through `host.docker.internal`; under Harbor's `no-network` or `allowlist` policy it cannot. The worker now puts every agent that needs the network under Harbor's policy (ADR 0014); agents that need none have no network at all | Tested on a real container through the worker's own command. Measured with the fixture agent, not a real one |
+| A trial reaches this machine's API, reads verifier output and writes overrides or consents | Measured (`spikes/host_api_reach.sh`, 2026-12-06, from four places in a trial): on an open network it can, through `host.docker.internal`, in every phase. With Harbor's policy on the agent's phase only, as the worker applied it until that day, it still could during setup, from the verifier's suite, and from a process the agent left behind. The worker now closes setup, the agent's phase and the verifier's (ADR 0017); agents that need no network have none at all | Tested on a real container through the worker's own command, in all four places (`tests/test_e2e_judges.py`). Measured with the fixture agent, not a real one |
+| Code the agent changed runs again inside the verifier's suite, or a process it started outlives its phase, and acts from there | Both run under `no-network`: the verifier's phase by its own policy, the time between phases by the policy the container starts with. The verifier also stops leftover processes before it grades | Tested on a real container (the same test). Between phases the install hosts of a real agent are open: see the row on fetching the fix |
+| Harbor installs a real agent on an open network, inside the trial | Setup is opened only to the hosts that agent's install was measured to need, fixed in code (`harbor.INSTALL_HOSTS`); an agent whose install nobody measured cannot be registered, and is refused before launch if it was recorded some other way | Tested for the command line and both refusals. Measured on real installs of Codex and Claude Code that started no agent (`spikes/agent_install.sh`): with one host missing the install fails. The lists hold for the image the builder uses; another base image is not checked beforehand |
+| A client inside the trial names an allowed host while it connects somewhere else: in the Host header, to reach this machine's API; in the TLS handshake, to reach any other site | Harbor's sidecar connects to the name it reads, not to the address the client asked for | Measured, not tested (`spikes/host_api_reach.sh`, with Codex's hosts open during setup): the request to the API was blocked, and the handshake was answered by the named host itself. With no policy the first reaches the API, whose own host check answers 403 |
+| A task keeps one phase open: a policy of its own for setup or the verifier, an allow-list that names this machine, steps, a verifier in a container of its own | The worker's copy sets all three policies and a task with any of these is not launched | Tested (`tests/test_phases.py`, `tests/test_consent.py`) |
+| What was applied is recorded as more closed than it was | Each attempt records, for every phase, the policy, the hosts this worker opened, and whether the model's host was left to Harbor to open, from the same value Harbor's command is built from; the database refuses a phase recorded as open, an allow-list of everything, and a record that disagrees with the mechanism; an attempt recorded before this says nothing rather than something | Tested, also through plain SQL. The record is what Harbor was asked for, not a reading of the sidecar |
+| Two trials of one agent run different releases of its tool, and nobody can tell | A version pinned in the agent's configuration, part of its hash, passed to Harbor on every launch; the version Harbor reported recorded on every attempt, with the tool's own word from its trajectory beside it and a flag where they differ; an agent without a pin is shown as not pinned, never as "latest" (ADR 0018) | Tested. Measured on a real install: pinned to an older release, the installed tool itself reported that release. For a pinned agent Harbor records the pin without asking the tool |
+| A version string carries a command into the container: Harbor writes it into the shell command that installs the agent | A version is three numbers and an optional suffix, checked in the service and in the API by one pattern | Tested |
+| A trial reports a version that is markup, a secret, a word or megabytes | Only a short string that starts with a number and holds version characters is stored; anything else is not recorded | Tested |
 | An agent prints a credential, and it is stored or served with the evidence | Every artifact is redacted before it is written; derived records are computed from the redacted copy or redacted before storage; the API reads only the artifact store (ADR 0007) | Tested: planted secrets of ten kinds never reach the database, the store or a response, without containers and on a real trial |
 | A credential the worker holds is echoed without its name | The values of credential-named variables in the worker's environment are removed wherever they appear | Tested |
 | A credential travels in a file name instead of file content | Paths in change lists, labels and violations are redacted too | Tested |
@@ -211,8 +219,15 @@ Out of scope: a hostile local user, and kernel or VM escape exploits.
 - A refusal leaves no row. The audit log records what people decided, not what was attempted and refused.
 - Approval to spend, and its amount, are environment variables: they have no record of who set them.
 - The cost a paid trial records is Harbor's estimate from a third party's price table, not the provider's
-  bill, and the network policy covers the agent's own phase: while Harbor installs a real agent and while
-  the verifier runs, the container is on an open network. Neither was exercised: no real agent has run.
+  bill.
+- The network policy is Harbor's, and since 2026-12-06 it covers every phase (ADR 0017). It does not
+  cover DNS, and between phases it leaves open the hosts a real agent's install needs. The one real
+  trial ran before this, with setup and the verifier on an open network. No real agent has run since:
+  that an agent still works with those two phases closed is unverified.
+- A pinned version holds the agent's tool. It does not hold the model a provider serves under a name.
+- The trial container keeps Docker's default capability to open raw sockets. The evaluated agent runs
+  without root and cannot gain it (`no-new-privileges`); Harbor's setup steps and the verifier run as
+  root. Whether a root process could send past the sidecar that way was not measured.
 - The API still has no login. Keeping every trial off the host's network is what keeps the evaluated
   agent away from it; any other program on this machine can call it, as before.
 

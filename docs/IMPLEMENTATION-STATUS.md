@@ -1,7 +1,9 @@
 # Implementation status
 
-Last updated 2026-12-06, after the cost gate and M7. Everything is on `main`, published at
-`github.com/sinahosseinzadeh97/AgentOps` at Sina's request.
+Last updated 2026-12-06, after the two gaps the first real trial exposed were closed. M0 to M7 are
+on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
+two gaps is on branch `gaps-network-and-version`, cut from `main` at `bca3179`: not committed, not
+merged, not pushed. Rows below that name the branch were measured there.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
@@ -12,6 +14,13 @@ reason. *Planned*: not started.
 
 | Command | Result on 2026-12-05, unless the row gives another date |
 |---|---|
+| `make test`, 2026-12-06, branch `gaps-network-and-version` | 908 passed, 14 deselected, in 175 s (the 867 before, and 41 new in `tests/test_phases.py`) |
+| The container tests in two batches, same day and branch (`uv run pytest -m docker`, one pytest at a time) | 14 passed: 8 in 413 s (`test_e2e.py`, `test_e2e_evidence.py`, `test_e2e_matrix.py`) and 6 in 217 s (`test_e2e_optimization.py`, `test_e2e_judges.py`, `test_e2e_pilot.py` and the container test of `test_validation.py`) |
+| `uv run pytest -m docker tests/test_e2e_judges.py -k no_phase -s`, same day and branch | a stand-in networked agent through the worker's own command, probing from four places (`tests/reach.py`): during setup, as the agent, from a process left behind, from the verifier's suite. This machine's API blocked in all four (0 of 10 tries from the process left behind), `github.com` blocked in all four, four lying clients blocked, the verifier still graded, each phase recorded as `no-network`. The same test with the policy on the agent's phase only, as before: failed, with the API reached during setup, from the verifier's suite and from the process left behind (5 of 5 tries) |
+| `bash spikes/host_api_reach.sh`, same day and branch (S7 again: four real trials, zero cost) | no policy: the API reached from all four places. Policy on the agent's phase only: still reached during setup, from the verifier's suite and from a process left behind. The worker's copy of the task: blocked everywhere (0 of 10). The worker's copy and flags as for Codex: API blocked everywhere (0 of 29); `github.com` reached during setup and **between phases (6 of 29 tries)**, blocked in the agent's phase and the verifier's; a client naming `github.com` falsely did not reach the API or another site. All four trials graded |
+| `bash spikes/agent_install.sh`, same day and branch (S9: Harbor's `--install-only`; no agent started, no model called, no credential) | Codex installs with setup closed except for five hosts; without `github.com` it fails. Pinned to 0.173.0 while the newest was 0.174.0: Harbor recorded 0.173.0 and the installed tool said `codex-cli 0.173.0`; not pinned: 0.174.0. Claude Code installs with two hosts; pinned to 2.1.337 the tool said `2.1.337 (Claude Code)`. An agent with no listed host fails at its first download |
+| `make browser`, same day and branch | 8 passed in 15 s; the registry row of an agent registered without a version reads "not pinned", and an attempt's header shows the recorded version and flags a trajectory that names another |
+| `uv run ruff check src tests migrations harbor_ext spikes`, same day and branch | clean; `ruff format --check`: 99 files already formatted. `cd web && npm run lint && npm run build`: clean, 112 kB JavaScript gzipped |
 | `make test`, 2026-12-06 | 867 passed in 186 s (the 849 of M6, 14 new cases in `test_consent.py` for the approved amount, and 4 for a CLI's own login) |
 | `make e2e`, 2026-12-06 | 14 passed in 629 s, on real containers (the 13 of M6 and the pilot's rehearsal). Run before ADR 0016's change; after it only `tests/test_e2e_pilot.py` and `tests/test_e2e_judges.py` were run again: 3 passed in 52 s |
 | `uv run pytest -m docker tests/test_e2e_pilot.py -s`, 2026-12-06 | the pilot's rehearsal on a real container, 1 passed in 15 s: a stand-in agent that spends nothing is refused in turn for consent, the spend switch, the missing amount, the missing credential variable and two worker slots; one trial then runs under `harbor-policy` and is graded; it records no cost, so the next two are not launched (`cost_unverifiable`); a new start is refused for the same reason, and again after the consent is revoked. Output in `docs/PILOT-GATE.md` |
@@ -27,7 +36,7 @@ reason. *Planned*: not started.
 | `uv run pytest -m docker tests/test_e2e_judges.py` | the M6 acceptance test on real containers, 2 passed: part of `make e2e` above. Three real trials judged by `sim-judge`: 7 assessments scored, 2 unavailable (Harbor's oracle writes no trajectory); merge-ready and trustworthy decided and labelled `simulated`; `sim-strict` disagreed on one real diff (1.0 against 0.5, the check reads 0.5); an override recorded and in the audit log; a model judge refused with `consent_required`; a dry run built 7 requests and sent 0. A trial of an agent that needs the network, through the worker's own command: `harbor-policy`, every probe of the API blocked, the verifier still graded |
 | `cd web && npm run browser` (Playwright 1.65.2, Chromium headless shell) | 8 passed in 14 s: create and start an experiment, read an attempt's evidence, compare runs, the Optimization Lab, a judge override, the registry, consent and audit, onboarding and the light theme. Against the real API with stand-in results (`tests/browser_backend.py`): no container, no model |
 | `uv run aes judge dry-run m3-evidence --judge anthropic-judge --by claude-m6` on the development database | 55 graded attempts of real trials: 121 requests built, 44 unavailable (no trajectory), 350,507 bytes in all, 2,897 bytes a request on average, the largest 4,223; sent 0. These are fixture agents' diffs and trajectories: a real agent's will be far larger |
-| `bash spikes/host_api_reach.sh` (S7, three real trials, zero cost) | open network: the API is reachable through `host.docker.internal`; Harbor `no-network`: blocked; Harbor `allowlist`: blocked |
+| `bash spikes/host_api_reach.sh` (S7, three real trials, zero cost) | open network: the API is reachable through `host.docker.internal`; Harbor `no-network`: blocked; Harbor `allowlist`: blocked. Probed from the agent's phase only; measured from four places on 2026-12-06, above |
 | The Optimization Lab, driven in a browser against the real API and a real worker (session `m5-demo` on `demo` v2, simulated agent, 2 iterations, 25 trials) | the baseline ran (0 of 7); candidate 1 was proposed, approved, evaluated (6 of 7) and accepted by the gate, and its held-out trials ran after that (4 of 4, look 1); candidate 2 (7 of 7) was rejected with `tests-untouched regressed on ledgerly--tax-rounding-half-up`; candidate 3 was approved and could not be queued (`iteration limit`); the baseline was restored as champion with a reason; one instruction file was opened and shown as text. No console error. Not clicked: "Turn down" and "Open the experiment" |
 | `uv run aes dataset verify --all` | not run again for M5 (datasets did not change). At M3: `demo` v2 verified |
 | `uv run aes compare ...` and the Compare page | not run again for M5 by hand; the comparison tests pass, and a comparison with repeated attempts now carries the task-level test beside CMH |
@@ -69,7 +78,7 @@ about a real agent.
 | Fixture agent, labelled simulated | Tested | spikes S4; `tests/test_e2e.py` |
 | Trial isolation: non-root, no socket, not privileged, limits, `no-new-privileges` | Tested | spikes S3 |
 | Strict no-network for agents that need none; recorded per attempt | Tested | spike S1e; `tests/test_e2e.py` |
-| Harbor's own network policy | Tested, known gap | S1c blocks HTTPS; S1d lets DNS through; S7: it keeps a trial off this machine's API |
+| Harbor's own network policy | Tested, known gap | S1c blocks HTTPS; S1d lets DNS through; S7: it keeps a trial off this machine's API in the phases it is set for |
 | Grader tamper resistance | Tested | spikes S6 |
 | REST API: pagination, one error envelope, OpenAPI document | Tested | `tests/test_api.py` |
 | Solved rate, with unrecorded values kept as unavailable | Tested | `tests/test_units.py`, `tests/test_api.py` |
@@ -138,7 +147,10 @@ about a real agent.
 | Approval to spend names an amount: no paid experiment starts and no paid trial is launched once the recorded spend would pass it, or once a paid trial left its cost unknown; paid trials run one at a time and are never tried twice | Tested | `tests/test_consent.py` through the worker's own `execute`, with costs written by the tests; on a real container with a stand-in agent in `tests/test_e2e_pilot.py` (ADR 0015). No agent that spends money has run |
 | An agent runs on its CLI's own login instead of an API key: Codex by the path of its login file, Claude Code by its subscription token; the flag and the two hosts each needs; a missing login file refuses before launch; the tokens of a login file are redacted | Tested, unverified | `tests/test_consent.py`, `tests/test_redaction.py` (ADR 0016). Tested up to Harbor's command line and environment. No agent has run on a login |
 | A bound in dollars on a paid trial while it runs | Not built | left to the provider's hard spend limit on the key, which only the key's owner can set |
-| An agent that needs the network runs under Harbor's `no-network` policy and cannot reach this machine's API | Tested | `tests/test_consent.py`; a real container in `tests/test_e2e_judges.py`; S7 |
+| An agent that needs the network runs under Harbor's `no-network` policy in every phase (setup, the agent, the verifier) and cannot reach this machine's API from any of them, nor from a process it leaves behind (ADR 0017) | Tested | `tests/test_phases.py`, `tests/test_consent.py`; a real container probing from four places in `tests/test_e2e_judges.py`; S7 measured it before and after |
+| Setup is opened only to the hosts Harbor's install of that agent needs, fixed in code; a real agent whose install nobody measured is refused before launch | Tested, measured on real installs | `tests/test_phases.py`; S9 (`spikes/agent_install.sh`): Codex and Claude Code installed with no agent started. No real agent has run a task under it |
+| What each phase of a trial was launched under is recorded on the attempt, and the database refuses a phase recorded as open | Tested | `tests/test_phases.py`, also through plain SQL; migration 0006 |
+| An agent's version: pinned at registration as part of its configuration, passed to Harbor on every launch, the version that ran recorded on every attempt, an unpinned agent shown as not pinned (ADR 0018) | Tested, measured on real installs | `tests/test_phases.py`; S9: a pin to Codex 0.173.0 installed 0.173.0 while the newest was 0.174.0; the registry page in `web/e2e/pages.spec.ts` |
 | Audit log, written by database triggers, append-only | Tested | `tests/test_judging.py`, `tests/test_consent.py` |
 | A rate carries its floor: what it would be had no undecided attempt met the outcome | Tested | `tests/test_judging.py`, `tests/test_api_judging.py` |
 | Agents, Settings, Audit and Onboarding views, the Judges tab, a light theme | Tested in a browser | `web/e2e/pages.spec.ts`, `web/e2e/flows.spec.ts`; both themes looked at once by hand |
@@ -264,6 +276,64 @@ is in `docs/PILOT-GATE.md`. One attempt says nothing about the agent.
 
 Sent to a provider in all: that one trial's prompts, to OpenAI, on the subscription. Nothing was billed.
 The Claude Code adapter and both model judge adapters are still unverified.
+
+## The two gaps of the first real trial, closed 2026-12-06
+
+Branch `gaps-network-and-version`. Written directly and test-first; nothing was spent, no model was
+called, no subscription was used. ADR 0017 and ADR 0018 hold the decisions.
+
+**Measured before anything was changed.** The documents said the network policy covered the agent's
+phase only. Probed from four places in a real trial, that meant: this machine's API was reached while
+Harbor set the agent up, from the verifier's suite (which imports code the agent changed), and from a
+process the agent left running. Only the agent's own phase was blocked.
+
+**Gap A, the network.** The worker's copy of a task now closes setup, the agent's phase and the
+verifier's. Harbor 0.27.0 could enforce all three. Setup is opened only to the hosts an agent's own
+install needs, fixed in code and measured on real installs; an agent whose install nobody measured
+cannot be registered. Each attempt records what every phase was launched under (migration 0006).
+
+**What Harbor could not do, and what follows.** Harbor has one policy for setup and for the time
+between phases. The hosts opened for an install are therefore reachable by a process the agent left
+behind, for a few seconds after its phase: measured, 6 of 29 tries reached `github.com`. This was not
+worked around. It means a task from a public GitHub repository is not protected against an agent that
+fetches the real fix that way, so public tasks stay out until the agent is installed in the image
+beforehand. The demo repository is not published.
+
+**Gap B, the version.** A version can be pinned when an agent is registered. It is part of the
+configuration and its hash, and goes to Harbor on every launch. Every attempt records the version
+Harbor reported, and the attempt's page shows the tool's own word from its trajectory beside it. An
+agent registered without a version is shown as "not pinned" in the API, the registry page and the
+command line; nothing fills in "latest".
+
+### Independent review of that change
+
+Two read-only reviewers, one for correctness and one for security. Neither found a critical or high
+issue, and neither found a task that keeps a phase open: both ran `under_policy` on hostile TOML and
+read the result through Harbor's own models.
+
+| Level | Finding | What was done |
+|---|---|---|
+| Medium | The hosts opened for setup are also open between phases; for Codex they include `github.com` | Reproduced by measurement (6 of 29 tries). Harbor's own design; stated in ADR 0017 and the threat model, not worked around |
+| Medium, unverified | Harbor's sidecar matches names, so a client that lies about the name might reach another address | Measured: it does not. A request to the API naming `github.com` was blocked; a TLS handshake naming it to another site's address was answered by `github.com`. The probe now does both, also in the container test |
+| Medium | The record said no host was open in the agent's phase where Harbor opens the model's host itself | A failing test first; the record now says the model's host was left to Harbor (`model_host`), in the database, the API and the page |
+| Medium | Install hosts were measured on one image, and an unmeasured agent was refused only at launch | Refused at registration too, test first. That another base image may need another host is stated; nothing checks it beforehand |
+| Medium | The install spike's cleanup removed every container of the demo task, also another run's | It now removes its own trial only, by compose project. Its first run with that change left its own containers behind, because Harbor's project name carries `__env`; they were removed by name and the script corrected |
+| Medium | The install spike failed for an agent with no listed host: an empty array under `set -u` on this machine's bash 3.2 | Fixed, and run for such an agent |
+| Low | A word such as `latest` was accepted as a recorded version; leading zeros and `--` passed the pin's pattern; three patterns in three places | Tests first. One pattern for the pin, shared with the API; a recorded version starts with a number |
+| Low | The migration's check let through an allow-list of `*`, hosts beside `none`, and a record that disagreed with the mechanism | Tests first, through plain SQL; tightened |
+| Low | For a pinned agent Harbor records the pin without asking the tool | Measured: the installed tool, asked directly, reported the pinned release. The tool's own word from the trajectory is shown beside Harbor's |
+| Low | The trial container keeps the capability to open raw sockets | Not changed. Stated in the threat model; it needs its own measurement |
+| Low | A wrong reason in one refusal's text, a spike default, a weak assertion, missing tests for Claude Code and for a refused retry | Corrected and added |
+
+**A mistake of this session, found by its own check.** While rewriting one test, the test of the new
+database constraints was deleted from the file, and the test database still had the first version of
+the migration, so the suite passed without checking them. Running the migration down and up again
+showed it: the downgrade failed on a constraint that was not there. The test was restored, each case
+now names the constraint it must hit, and the migration runs down and up cleanly.
+
+**Not done, by decision or by scope.** No real agent has run with setup and the verifier closed. No
+image with the agent already installed. Nothing flags a run whose attempts ran different releases.
+The development database is still at migration 0005 until `make up` is run on this branch.
 
 ## Independent review of M6
 
@@ -439,6 +509,20 @@ while leaving its Harbor process running.
 
 - Harbor's `no-network` policy lets DNS through on this machine. Real agents
   must reach their model API, so their runs will carry that gap. See ADR 0002.
+- Between phases, a process a real agent left behind can reach the hosts of that agent's install.
+  Harbor has one policy for setup and for the time between phases. For Codex the hosts include
+  `github.com`, so a task from a public repository is not protected. The fix is an image with the
+  agent already installed, which is not built. See ADR 0017.
+- The install hosts were measured on one image (`python:3.12-slim-bookworm`), one day, with Harbor
+  0.27.0. A changed installer needs the measurement again; until then that agent's install fails.
+- An agent registered before 2026-12-06 has no pinned version and cannot be given one: a pinned one
+  is a new registration. Nothing flags a run whose attempts ran different releases. See ADR 0018.
+- No real agent has run since setup and the verifier were closed. That one still works is unverified.
+- `HarborRunner.remove_leftovers` looks for a trial's containers and networks under a compose project
+  name without the `__env` that Harbor adds, so that part never matches. Harbor removes its own
+  containers when it stops, and the image tag is removed correctly, which is why no test shows it.
+  Found while writing S9; not changed here.
+- The trial container keeps Docker's default capability to open raw sockets. See the threat model.
 - The completion token defeats code that ends the test process early, but not
   an attacker who reads the token from the process command line. See ADR 0003.
 - The worker does not re-check its lock. If Postgres restarts, the lock is lost

@@ -1,7 +1,8 @@
 """A deterministic fixture agent for Harbor. It calls no model.
 
 It applies a pre-written patch, optionally runs a pre-written script as the
-task's agent user, and ends with a pre-written report. Every trajectory it
+task's agent user, and ends with a pre-written report. `setup_script` runs while
+Harbor sets the agent up, where a real agent is installed. Every trajectory it
 writes is labelled simulated, so its results can never pass for a real agent's.
 
     harbor run -a harbor_ext.fixture_agent:FixtureAgent \\
@@ -50,6 +51,7 @@ class FixtureAgent(BaseAgent):
         *,
         patch: str | None = None,
         script: str | None = None,
+        setup_script: str | None = None,
         report: str | None = None,
         variant: Any = "",
         **kwargs: Any,
@@ -57,6 +59,8 @@ class FixtureAgent(BaseAgent):
         super().__init__(logs_dir=logs_dir, model_name=model_name, **kwargs)
         self._patch = Path(patch) if patch else None
         self._script = Path(script) if script else None
+        self._setup_script = Path(setup_script) if setup_script else None
+        self._setup: tuple[str, ExecResult] | None = None
         self._report = Path(report) if report else None
         self._variant = str(variant)
 
@@ -71,12 +75,17 @@ class FixtureAgent(BaseAgent):
 
     @override
     async def setup(self, environment: BaseEnvironment) -> None:
-        pass
+        if self._setup_script:
+            await environment.upload_file(self._setup_script, "/tmp/fixture-setup.sh")
+            command = "bash /tmp/fixture-setup.sh"
+            self._setup = (command, await environment.exec(command))
 
     @override
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         steps: list[dict[str, Any]] = [{"step_id": 1, "source": "user", "message": instruction}]
         patch_error = None
+        if self._setup:
+            steps.append(_tool_step(len(steps) + 1, *self._setup))
         if self._patch:
             await environment.upload_file(self._patch, "/tmp/fixture.patch")
             command = "git apply --whitespace=nowarn /tmp/fixture.patch"

@@ -115,6 +115,12 @@ enforcement of a networked agent from the first milestone on. Only when a later 
 tried to reach the host API from inside a trial did it turn out that no policy was being applied. It
 is applied now, and a container test tries the connection. [ADR 0014](docs/adr/0014-consent-spend-and-credentials.md)
 
+**A boundary tested from one place holds in that place.** That container test stood where the agent
+stands, and passed. The agent's code does not stay there: the file it edited is imported again by the
+verifier's test suite, and a process it started outlives its phase. Probed from those places, the
+same trial reached the host API from three of four. Every phase runs under the policy now, and the
+test probes all four. [ADR 0017](docs/adr/0017-every-phase-under-a-policy.md), [`tests/reach.py`](tests/reach.py)
+
 **One line of agent output could stall the worker.** Redaction read each `NAME=value` before deciding
 whether the name mattered, so text without spaces cost quadratic time: 150 kB took 9.5 seconds, and
 ingest reads up to 5 MiB. Two reviewers and a "linear time" test had missed it; doubling the input
@@ -143,15 +149,15 @@ Run on this repository on 2026-12-06.
 
 | | |
 |---|---|
-| Unit, database and API tests | 867 passed |
+| Unit, database and API tests | 908 passed |
 | Tests on real containers | 14 passed |
 | Browser tests of the critical flows | 8 passed |
 | Isolation and tamper spikes | 25 checks |
 | Task controls on real containers | 87 of 87 as expected |
-| Python source | about 14,300 lines in 45 modules |
-| Python tests | about 12,400 lines in 34 test files |
+| Python source | about 14,600 lines in 45 modules |
+| Python tests | about 13,100 lines in 35 test files |
 | Web app | about 5,500 lines of TypeScript |
-| Decision records | 16 |
+| Decision records | 18 |
 
 Nothing in this repository reports a result that a command run here did not produce.
 
@@ -193,8 +199,13 @@ Stated here because a tool for honest measurement should start with itself.
 - **The benchmark is small.** Eleven tasks from one demo repository: intervals are wide, and the
   acceptance gate needs six of seven development tasks to improve before it can accept anything.
 - **No model judge has run.** The judge engine is proven with simulated judges only.
-- **The network policy is partial.** DNS leaves the container, and the policy covers the agent's
-  phase, not the install or the verifier.
+- **The network policy has two holes left.** Every phase of a trial now runs under it, but DNS
+  leaves the container, and between phases a process the agent left behind can reach the hosts the
+  agent's own install needs. For Codex those include `github.com`, so a task from a public repository
+  is not protected yet.
+- **No real agent has run since that change.** The one real trial ran before it, with the install and
+  the verifier on an open network, and on an unpinned agent. A version can now be pinned and the one
+  that ran is recorded on every attempt; an agent registered without one is shown as not pinned.
 - **A credential sits inside the trial** when a real agent runs, readable by the agent and by the
   repository code it executes. Use a capped key for code you do not trust.
 - **No login on the API.** It is a single-user tool on one machine.
@@ -255,7 +266,7 @@ make spikes    # isolation, cancellation and tamper resistance
 - [Threat model](docs/THREAT-MODEL.md)
 - [The cost gate and the one real trial](docs/PILOT-GATE.md)
 - [Implementation status](docs/IMPLEMENTATION-STATUS.md), row by row
-- [Decision records](docs/adr/): sixteen decisions and their reasons
+- [Decision records](docs/adr/): eighteen decisions and their reasons
 - [Feasibility research](docs/research/INTEGRATION-FEASIBILITY.md) and [spike results](docs/research/SPIKES.md)
 
 ## Built on

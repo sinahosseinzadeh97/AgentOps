@@ -39,6 +39,25 @@ MAX_COUNT = 2**63 - 1  # likewise for a token count
 LOGIN_HOSTS = {CODEX_LOGIN_FILE: ("chatgpt.com", "auth.openai.com")}
 # Claude Code would use an API key before its subscription token unless told which one is meant.
 LOGIN_FLAGS = {"CLAUDE_CODE_OAUTH_TOKEN": {"CLAUDE_FORCE_OAUTH": "1"}}
+POLICY = "no-network"  # Harbor's name for: nothing but the hosts opened beside it
+PHASES = ("setup", "agent", "verifier")
+# What Harbor's own install of an agent downloads from, by the agent's Harbor name. They are open while
+# the agent is set up and between its phases, never in its own phase or the verifier's. Each list was
+# measured on a real install that called no model (spikes/agent_install.sh). An agent that is not listed
+# is set up with no network at all, and a real one that is not listed cannot be registered or launched.
+INSTALL_HOSTS = {
+    # apt packages; nvm's installer, which clones nvm from github.com; Node; the Codex CLI itself.
+    "codex": (
+        "deb.debian.org",
+        "raw.githubusercontent.com",
+        "github.com",
+        "nodejs.org",
+        "registry.npmjs.org",
+    ),
+    "claude-code": ("deb.debian.org", "downloads.claude.ai"),  # apt packages; Anthropic's installer
+}
+# What a tool says its version is: it starts with a number. A word such as "latest" is a label, not a version.
+_VERSION = re.compile(r"[0-9][0-9A-Za-z.+_-]{0,59}")
 
 
 @dataclass(frozen=True)
@@ -65,6 +84,8 @@ class TrialOutcome:
     cost_usd: Decimal | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    # The agent's version as Harbor reported it: what the installed tool said, or for a pinned agent the pin.
+    agent_version: str | None = None
 
 
 def _mapping(value: object) -> dict[str, Any]:
@@ -95,6 +116,13 @@ def _cost(value: object) -> Decimal | None:
         return None
     # A negative cost would make a budget grow, and one the column cannot hold would cost the trial its result.
     return cost if cost.is_finite() and 0 <= cost <= MAX_COST else None
+
+
+def _version(value: object) -> str | None:
+    """Harbor writes "unknown" for an agent that reports no version. That, and anything unlike one, is none."""
+    if isinstance(value, str) and _VERSION.fullmatch(value):
+        return value
+    return None
 
 
 def _rewards(value: object) -> dict[str, float] | None:
@@ -132,11 +160,36 @@ def parse_result(path: Path) -> TrialOutcome:
         cost_usd=_cost(usage.get("cost_usd")),
         started_at=_timestamp(data.get("started_at")),
         finished_at=_timestamp(data.get("finished_at")),
+        agent_version=_version(_mapping(data.get("agent_info")).get("version")),
     )
 
 
 def network_enforcement(spec: TrialSpec) -> str:
     return "harbor-policy" if spec.needs_network else "none-overlay"
+
+
+def network_phases(spec: TrialSpec) -> dict[str, dict[str, Any]]:
+    """What each phase of this trial is launched under: the policy, and the hosts opened beside it.
+
+    `none` is a container without a network interface, for its whole life. Under `no-network` nothing
+    but the listed hosts is reachable. Setup's hosts stay open between the phases too: it is the policy
+    the container starts with. `model_host` is true where Harbor was left to open the host of the
+    agent's model itself: in the agent's phase, when this worker names no host for it. Which host that
+    is, is Harbor's choice and is not recorded. The command below is built from this value, so the
+    record on an attempt is what Harbor was asked for.
+    """
+    if not spec.needs_network:
+        return {phase: {"policy": "none", "hosts": [], "model_host": False} for phase in PHASES}
+    hosts = {
+        "setup": list(INSTALL_HOSTS.get(spec.agent, ())),
+        "agent": list(LOGIN_HOSTS.get(spec.credential_env or "", ())),
+        "verifier": [],
+    }
+    left_to_harbor = spec.model is not None and not hosts["agent"]
+    return {
+        phase: {"policy": POLICY, "hosts": hosts[phase], "model_host": phase == "agent" and left_to_harbor}
+        for phase in PHASES
+    }
 
 
 def docker(*args: str) -> str:
@@ -167,8 +220,11 @@ class HarborRunner:
         ]  # fmt: skip
         if not spec.needs_network:
             command += ["--extra-docker-compose", str(self._overlays / "no-network.compose.yaml")]
-        for host in LOGIN_HOSTS.get(spec.credential_env or "", ()):
-            command += ["--allow-agent-host", host]  # in the agent's phase only, beside nothing else
+        else:  # the task's copy closes every phase (worker.under_policy); these open named hosts in one
+            phases = network_phases(spec)
+            for flag, phase in (("--allow-environment-host", "setup"), ("--allow-agent-host", "agent")):
+                for host in phases[phase]["hosts"]:
+                    command += [flag, host]
         command += ["--plugin", LIFECYCLE_PLUGIN, "--pk", f"path={self.events_path(spec.job_name)}"]
         if spec.model:
             command += ["-m", spec.model]

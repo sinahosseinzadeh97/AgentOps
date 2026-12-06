@@ -68,7 +68,9 @@ bare mirror in `.data/repos/`, then a profile computed from its files and histor
    the experiment to `running` and inserts one job per attempt, in one transaction.
 4. A worker slot claims a job, moves the attempt to `running`, and launches
    Harbor with the hardening overlay, the lifecycle plugin, and the no-network
-   overlay for agents that need no network. When the run carries an instruction
+   overlay for agents that need no network. An agent that needs its model's host
+   gets a copy of the task with Harbor's own policy on setup, the agent's phase and
+   the verifier's, and its pinned version if it has one. When the run carries an instruction
    bundle, the worker first writes it to a file beside the job's log and gives an
    agent that takes instructions the path; the agent copies the file into its trial.
 5. Harbor runs the agent and then the verifier, and writes `result.json`. Its
@@ -268,7 +270,9 @@ An assessment, an override and an audit entry have no states: each is written on
 | A credential's value is in no table, no log line, no response and no command-line output | Only the variable's name is recorded; `HarborRunner.environment` hands the value to the subprocess | `tests/test_api_judging.py`, `tests/test_consent.py` |
 | An agent may run on its CLI's own login instead of a key: still one named variable, with the flag or the two hosts that login needs, and the tokens of a login file are redacted like a key | `harbor.LOGIN_FLAGS`, `harbor.LOGIN_HOSTS`, `redaction.credential_values`, `worker.launch_problem` (ADR 0016) | `tests/test_consent.py`, `tests/test_redaction.py` |
 | A registered agent cannot name code for Harbor to import | `agents.register_agent` | `tests/test_consent.py` |
-| A trial that needs the network cannot reach this machine's API | `worker.restricted_task` (Harbor's `no-network` policy); the none overlay for the rest | `tests/test_e2e_judges.py`, `spikes/host_api_reach.sh` |
+| A trial that needs the network cannot reach this machine's API in any phase: not during setup, not from the verifier's suite, not from a process the agent left behind | `worker.under_policy` closes `[environment]`, `[agent]` and `[verifier]` in the task's copy (Harbor's `no-network` policy); `harbor.INSTALL_HOSTS` opens setup to an agent's measured install hosts and nothing else; the none overlay for agents that need no network (ADR 0017) | `tests/test_e2e_judges.py` (a probe in four places, `tests/reach.py`), `tests/test_phases.py`, `spikes/host_api_reach.sh`, `spikes/agent_install.sh` |
+| What each phase of a trial was launched under is recorded, and no phase can be recorded as open | `harbor.network_phases`, from which Harbor's command is built; `attempt.network_phases` and its constraints in migration 0006 | `tests/test_phases.py`, also through plain SQL |
+| An agent's version is pinned in its configuration, passed on every launch, and the version that ran is recorded; an agent without a pin says so | `agents.register_agent` (`kwargs.version`, in the hash), `HarborRunner.command`, `harbor.parse_result`, `attempt.agent_version` (ADR 0018) | `tests/test_phases.py`, `spikes/agent_install.sh` |
 | The audit log is written by the database and cannot be edited | Triggers in migration 0005 | `tests/test_judging.py`, `tests/test_consent.py` |
 | A rate also says what it would be had no undecided attempt met the outcome | `metrics.rate` (`floor`), a caveat in `comparison.compare` | `tests/test_judging.py`, `tests/test_api_judging.py` |
 

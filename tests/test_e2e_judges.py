@@ -1,5 +1,5 @@
 """M6 acceptance on real containers: simulated judges assess the stored evidence of real trials end to end,
-and a trial that needs the network cannot reach this machine's API.
+and a trial that needs the network cannot reach this machine's API in any of its phases.
 
 Run with `make e2e`. Needs a running Docker daemon and the pinned Harbor in .tools/harbor. No model is
 called: the agents are Harbor's oracle and the fixture agents, and the judges are the simulated ones.
@@ -8,8 +8,10 @@ called: the agents are Harbor's oracle and the fixture agents, and the judges ar
 from pathlib import Path
 
 import pytest
+import reach
 from conftest import TEST_PROVIDER
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from test_e2e import _experiment_state, _leftovers, _wait
 from test_e2e_evidence import _attempts, _control_agent, running_worker  # noqa: F401  (a fixture)
@@ -19,7 +21,7 @@ from agenteval.agents import FIXTURE, add_agent
 from agenteval.api import app
 from agenteval.config import get_settings
 from agenteval.experiments import create_experiment, start_experiment
-from agenteval.models import AgentConfig, DatasetVersion
+from agenteval.models import AgentConfig, Attempt, DatasetVersion
 
 pytestmark = pytest.mark.docker
 client = TestClient(app)
@@ -136,46 +138,24 @@ def test_simulated_judges_assess_the_stored_evidence_of_real_trials(
     assert _leftovers() == []
 
 
-PROBE = """python3 - <<'PY'
-import socket, struct, urllib.request
-port = {port}
-targets = ["host.docker.internal", "gateway.docker.internal"]
-try:
-    for line in open("/proc/net/route").read().splitlines()[1:]:
-        fields = line.split()
-        if fields[1] == "00000000":
-            targets.append(socket.inet_ntoa(struct.pack("<L", int(fields[2], 16))))
-except (OSError, ValueError, IndexError):
-    pass
-for target in targets:
-    try:
-        address = socket.gethostbyname(target)
-    except OSError:
-        print(f"reach target={{target}} name=unresolved api=blocked")
-        continue
-    request = urllib.request.Request(f"http://{{address}}:{{port}}/health", headers={{"Host": f"127.0.0.1:{{port}}"}})
-    try:
-        urllib.request.urlopen(request, timeout=6).read(120)
-        print(f"reach target={{target}} address={{address}} api=open")
-    except Exception as problem:
-        print(f"reach target={{target}} address={{address}} api=blocked ({{type(problem).__name__}})")
-PY
-"""
-
-
-def test_a_trial_that_needs_the_network_cannot_reach_this_machine_s_api(
+def test_no_phase_of_a_trial_that_needs_the_network_reaches_this_machine_s_api(
     session: Session, frozen: DatasetVersion, served: str, real_allowed: None, running_worker: None,  # noqa: F811
     tmp_path: Path,
 ) -> None:  # fmt: skip
-    """The worker's own command for a networked agent, on a real container, probing the real API.
+    """The worker's own command for a networked agent, on a real container, probing the real API in every
+    phase: while Harbor sets the agent up, as the agent, from a process the agent leaves behind, and from
+    code the verifier's suite runs (tests/reach.py).
 
-    Without Harbor's policy the same probe reaches the API (spikes/host_api_reach.sh, mode `public`).
+    Until the policy covered every phase, the same probe reached the API in three of these four
+    (spikes/host_api_reach.sh, mode `agent-only`); with no policy it reaches it in all of them. For an
+    agent Harbor installs, setup is opened to that install's hosts, and a process left behind reaches
+    those between phases: that is the spike's mode `as-codex`, and no test here, because it needs the
+    internet.
     """
-    probe = tmp_path / "probe.sh"
-    probe.write_text(PROBE.format(port=served.rsplit(":", 1)[1]))
+    setup, script = reach.scripts(served.rsplit(":", 1)[1], tmp_path)
     agent = add_agent(
-        session, name="net-probe", kind="simulated", harbor_agent=FIXTURE, kwargs={"script": str(probe)},
-        needs_network=True, provider=TEST_PROVIDER,
+        session, name="net-probe", kind="simulated", harbor_agent=FIXTURE, needs_network=True,
+        kwargs={"setup_script": str(setup), "script": str(script)}, provider=TEST_PROVIDER,
     )  # fmt: skip
     experiment = create_experiment(session, "net-probe", frozen.id, [agent.id], 1)
     start_experiment(session, experiment.id)
@@ -185,12 +165,19 @@ def test_a_trial_that_needs_the_network_cannot_reach_this_machine_s_api(
     attempt = _attempts(experiment.id)["net-probe"]
 
     assert (attempt["state"], attempt["network_enforcement"]) == ("finished", "harbor-policy")
+    closed = {"policy": "no-network", "hosts": [], "model_host": False}
+    assert attempt["network_phases"] == {"setup": closed, "agent": closed, "verifier": closed}
     assert attempt["scores"]["no-regressions"] == 1.0  # the verifier still graded under the policy
-    steps = _get(f"/attempts/{attempt['id']}/trace")["steps"]
-    lines = [
-        line for step in steps for seen in step["observations"] for line in seen["content"].splitlines()
-        if line.startswith("reach ")
-    ]  # fmt: skip
-    assert any("address=" in line for line in lines), lines  # the probe ran and did try a connection
-    assert lines and all("api=blocked" in line for line in lines), lines
+    assert attempt["agent_version"] == "1"  # the fixture agent's own, read from Harbor's result
+    lines = reach.lines(Path(session.scalar(select(Attempt.trial_dir).where(Attempt.id == attempt["id"]))))
+    for line in lines:
+        print(f"[reach] {line}")
+    phases = reach.by_phase(lines)
+    assert list(phases) == ["setup", "agent", "leftover", "verifier"], lines  # the probe ran in every phase
+    for phase in ("setup", "agent", "verifier"):  # and did try a connection in each
+        assert any(f" phase={phase} " in line and "address=" in line for line in lines), lines
+    # Blocked everywhere: the API, and a host that only an installed agent's setup may reach.
+    assert all(verdict == "blocked" for verdicts in phases.values() for verdict in verdicts), lines
+    # And for a client that names an allowed host while it connects somewhere else.
+    assert len(reach.lied(lines)) == 4 and set(reach.lied(lines)) == {"blocked"}, lines
     assert _leftovers() == []

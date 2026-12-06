@@ -1,6 +1,8 @@
 # Final engineering report
 
 AgentEval Studio, written 2026-12-06 on branch `m7-pilot-and-report`, from the repository as it is.
+Brought up to date the same day on branch `gaps-network-and-version`, after the two gaps the first
+real trial exposed were closed; the rows that name that branch were measured there.
 Every number here was produced by a command in this repository or is quoted from a document that says
 which command produced it. Nothing here presents a result of a reference or simulated agent as evidence
 about a real one.
@@ -24,11 +26,11 @@ output this machine gave.
 
 | | |
 |---|---|
-| Automated tests without containers (`make test`) | 867 passed, 14 deselected, in 186 s |
-| Tests on real containers (`make e2e`) | 14 passed in 629 s. Run before the last change of the day (ADR 0016); after it the two files that launch networked agents were run again: 3 passed in 52 s |
-| Browser tests (`make browser`) | 8 passed on 2026-12-05; not run again in M7, the web app was not touched |
-| Linters | `ruff check` clean, `ruff format --check` 96 files; the web lint and build were not run again |
-| Decision records | 16, in [adr/](adr/) |
+| Automated tests without containers (`make test`) | 908 passed, 14 deselected, in 175 s, on branch `gaps-network-and-version`. On `main`: 867 passed in 186 s |
+| Tests on real containers | 14 passed: 8 in 413 s (`test_e2e.py`, `test_e2e_evidence.py`, `test_e2e_matrix.py`) and 6 in 217 s (`test_e2e_optimization.py`, `test_e2e_judges.py`, `test_e2e_pilot.py` and the container test of `test_validation.py`), on that branch. On `main`: 14 passed in 629 s (`make e2e`) |
+| Browser tests (`make browser`) | 8 passed in 15 s on that branch |
+| Linters | `ruff check` clean, `ruff format --check` 99 files; the web lint and build clean, on that branch |
+| Decision records | 18, in [adr/](adr/) |
 | Demo benchmark | 11 tasks from one repository, 7 for development and 4 held out |
 | Real agent trials | 1 (Codex, not solved). Everything else ran reference and simulated agents |
 | Model judge requests sent | 0 |
@@ -48,6 +50,7 @@ The test counts are what each milestone's own session recorded on its final code
 | M5, 2026-12-05 | Instruction bundles, the optimization loop, the acceptance gate, the sealed held-out split, rollback, limits, the append-only budget ledger | 761 | 11 |
 | M6, 2026-12-05 | The judge engine with rubrics and simulated judges, human overrides, the agent registry, recorded consent, the spend switch, credentials by name, the audit log, four views, a light theme, browser tests | 849 | 13 |
 | Gate and M7, 2026-12-06 | The measured cost estimate, approval that names an amount (ADR 0015), agents on a CLI's own sign-in (ADR 0016), the rehearsal, one real trial, these documents | 867 | 14 |
+| The two gaps, 2026-12-06, on a branch | Every phase of a networked trial under Harbor's policy, setup opened only to an agent's measured install hosts, what each phase got recorded on the attempt (ADR 0017); an agent's version pinned at registration, passed on every launch and recorded on every attempt (ADR 0018) | 908 | 14 |
 
 How the code was written: M0 and M1 directly. In M2 and M3 Codex wrote the profile detectors and eight
 web views from written briefs, which were then read, corrected and driven in a browser. On 2026-12-03
@@ -68,6 +71,7 @@ finding was reproduced by a test that failed before the fix, unless the row says
 | M5 | two | 0 high, 8 medium (7 fixed, 1 stated) | An accepted candidate could lose its one held-out evaluation; the held-out tasks could be relabelled as development tasks in a new dataset version; a retried trial counted as having its cost recorded |
 | M6 | two | 1 high, 4 medium (3 fixed, 1 stated) | An agent can make itself unjudgeable and so leave a rate's denominator: every rate now carries its floor. Stated, not changed: the write endpoints have no login |
 | Gate | one, on the spend guard only | 0 high, 2 medium | The amount is not a ceiling (stated: the provider's limit is); a recorded cost of zero counted as known spend (fixed) |
+| The two gaps | two | 0 high, 6 medium (4 fixed, 1 measured and found not to hold, 1 stated) | Stated, because Harbor has one policy for setup and for the time between phases: a process the agent left behind reaches the hosts of the agent's own install for a few seconds, measured at 6 of 29 tries for `github.com`. Fixed: the record claimed nothing was open in the agent's phase where Harbor opens the model's host itself |
 
 ## What each second verification found
 
@@ -97,8 +101,9 @@ against the real API on the day each was built: repositories, repository intelli
 builder, the results page, the overview, failures, the Guardian, the compare view, the Optimization
 Lab. The browser tests run against stand-in results, not containers. One real GitHub import.
 
-**Not run again recently.** `make spikes` and `aes tasks build` / `validate` since M2 (a test still
-checks the committed tasks against a fresh build); `make browser` and the web lint and build since M6.
+**Not run again recently.** `make spikes` as a whole and `aes tasks build` / `validate` since M2 (a
+test still checks the committed tasks against a fresh build). Of the spikes, S7 and the new S9 were run
+on 2026-12-06.
 
 **Externally verified, and only this far.** One real trial: Harbor's Codex agent on a ChatGPT sign-in,
 `gpt-6.2-sol`, one demo task, under the network policy, graded, with its ATIF 1.7 trajectory ingested.
@@ -107,6 +112,9 @@ checks the committed tasks against a fresh build); `make browser` and the web li
 **Not verified.**
 
 - A real agent on an API key; Claude Code on a key or on its subscription token; more than one trial.
+- A real agent with setup and the verifier under the network policy, or with a pinned version. Both
+  were closed after the one real trial. What was exercised since: the install of Codex and of Claude
+  Code with setup closed except for their measured hosts, with no agent started.
 - Any model judge. Both adapters are interfaces that cannot send; the only judges that have run apply
   keyword rules and are labelled simulated.
 - Statistics, the gate and the cost budget on a real agent's outcomes: one attempt gives none of them
@@ -134,9 +142,13 @@ In the order they would matter for the next real run.
 1. **The credential sits inside the trial.** A sign-in's login file or an API key is readable by the
    evaluated agent and by repository code it runs. A sign-in cannot be capped or made for one run
    (ADR 0016). For repositories from somebody else, use a capped key.
-2. **The network policy is partial.** DNS leaves the container under Harbor's policy (ADR 0002), and
-   the policy covers the agent's phase only: while Harbor installs an agent and while the verifier
-   runs, the container is on an open network.
+2. **The network policy has two holes left.** Since 2026-12-06 every phase of a networked trial runs
+   under Harbor's policy (ADR 0017): measured before, the container reached this machine's API during
+   setup, from the verifier's suite and from a process the agent left behind; tested after, from none
+   of them. What is left: DNS leaves the container (ADR 0002), and between phases the hosts an
+   agent's install needs stay reachable. For Codex they include `github.com`, so a task built from a
+   public repository would let an agent fetch the real fix after its own phase. No real agent has run
+   under the closed phases yet.
 3. **No dollar ceiling in this repository.** The amount check acts between trials; a running trial is
    bounded by its time limit and by the provider. On a sign-in there is no provider limit in dollars.
 4. **The recorded cost is an estimate** from a third party's price table. It matched the provider's
@@ -150,8 +162,11 @@ In the order they would matter for the next real run.
    program on the machine can, and a name in the audit log is whatever was typed.
 8. **Redaction finds what is shaped like a secret or known to the worker.** An encoded or split secret
    is not found, and the raw trial folder stays unredacted on disk.
-9. **Harbor installs a real agent unpinned**, the newest release each time, so two trials can differ in
-   the tool itself.
+9. **An agent's version is pinned only if its registration says so.** A pinned version is part of
+   the configuration, goes to Harbor on every launch, and the version that ran is recorded on every
+   attempt (ADR 0018). The agent that ran the first trial is unpinned and shows as such; a run of it
+   still installs the newest release each time. Nothing yet flags a run whose attempts ran different
+   releases, and a pin does not hold the model behind a name.
 10. Smaller ones are listed under "Unresolved" in the status document: the worker does not re-check
     its lock, the completion token can be read from a process's command line, an agent can make itself
     unjudgeable, `optimization.py` is 998 lines.
@@ -164,8 +179,10 @@ In the order they would matter for the next real run.
    variance, which has been owed since M4, is measured.
 3. **A benchmark worth optimising on**: thirty or more tasks from more than one repository. Until then
    the optimization loop is a proven mechanism without a use.
-4. **Close the two gaps a real run exposed**: put the verifier's phase under the network policy too,
-   and pin the agent's version per run.
+4. **Finish what closing the two gaps left open.** Both were closed on 2026-12-06 on branch
+   `gaps-network-and-version` (ADR 0017, 0018). Left: an image with the agent already installed, so
+   that setup needs no network and nothing is reachable between phases; and a check that flags a run
+   whose attempts ran different releases.
 5. **A cost per try and a bound inside a running trial**, so that paid trials can be retried.
 6. **A login on the API** before anything but one person on one machine uses it.
 7. **Keep the public repository honest.** Everything was merged into `main` and published on

@@ -27,12 +27,15 @@ from starlette.exceptions import HTTPException
 
 from agenteval import metrics
 from agenteval.api_shared import (
+    AGENT_VERSION_FIELD,
     ERROR_RESPONSES,
+    PHASES_FIELD,
     AgentOut,
     Limit,
     MetricOut,
     MetricRateOut,
     Offset,
+    PhasesOut,
     SessionDep,
     agent_out,
     metric_out,
@@ -119,6 +122,13 @@ class AttemptDetail(BaseModel):
     state: str
     try_no: int
     network_enforcement: str | None
+    network_phases: PhasesOut | None = PHASES_FIELD
+    agent_version: str | None = AGENT_VERSION_FIELD
+    agent_version_logged: str | None = Field(
+        description="The agent's version as its stored trajectory names it: the tool's own word, written "
+        "during the run. For a pinned agent `agent_version` is the version Harbor was asked to install, so "
+        "this is the independent reading. Null without a trajectory."
+    )
     exception_type: str | None
     scores: dict[str, float | None]
     metrics: list[MetricOut]
@@ -322,6 +332,8 @@ def read_attempt(attempt_id: uuid.UUID, session: SessionDep) -> AttemptDetail:
     trajectory = next(
         (a.meta for a in attempt.artifacts if a.kind == TRAJECTORY and a.status == "stored"), None
     )
+    named = (trajectory or {}).get("agent")
+    logged = named.get("version") if isinstance(named, dict) else None
     return AttemptDetail(
         id=attempt.id,
         experiment_id=run.experiment_id,
@@ -334,6 +346,9 @@ def read_attempt(attempt_id: uuid.UUID, session: SessionDep) -> AttemptDetail:
         state=attempt.state,
         try_no=attempt.try_no,
         network_enforcement=attempt.network_enforcement,
+        network_phases=attempt.network_phases,
+        agent_version=attempt.agent_version,
+        agent_version_logged=logged if isinstance(logged, str) else None,
         exception_type=attempt.exception_type,
         scores=attempt_scores(attempt),
         metrics=[metric_out(attempt_metric(attempt, metric)) for metric in metrics.DEFINITIONS],
