@@ -267,5 +267,10 @@ make spikes    # isolation, cancellation and tamper resistance
 - Metric definitions follow Kattakinda, Wang and Feizi, *MergeReady-Bench: Evaluating and Improving
   Coding Agents Beyond Test Passing*, arXiv 2612.02506.
 
+## Licence
+
+[MIT](LICENSE) for this project's own code. The vendored files under `third_party/relai/` keep
+their Apache-2.0 licence.
+
 Stack: Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Postgres 16, Docker, React, TypeScript, Vite,
 Tailwind, Playwright.

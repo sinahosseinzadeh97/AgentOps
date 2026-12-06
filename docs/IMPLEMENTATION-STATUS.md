@@ -447,8 +447,8 @@ while leaving its Harbor process running.
 - Every milestone is on `main`, and the repository was published on 2026-12-06. Before publication
   the history of `main` was rewritten once, so that every commit carries the owner's private GitHub
   address and his learning log, a private file, is in no commit. Commit ids quoted in notes written
-  before that day no longer exist; M6 is `acdbdda`. No licence has been chosen, so the code may be
-  read and not reused.
+  before that day no longer exist; M6 is `acdbdda`. The project's own code is under the MIT licence
+  (`LICENSE`); `third_party/relai/` keeps Apache-2.0.
 - A GitHub import has a 15-minute limit and no size limit, and a local import
   relies on git 2.45.1 or later for its safety (this machine has 2.50.1; the
   version is not checked).

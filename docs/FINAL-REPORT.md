@@ -168,5 +168,6 @@ In the order they would matter for the next real run.
    and pin the agent's version per run.
 5. **A cost per try and a bound inside a running trial**, so that paid trials can be retried.
 6. **A login on the API** before anything but one person on one machine uses it.
-7. **A licence.** Everything was merged into `main` and published on 2026-12-06, at Sina's request.
-   No licence has been chosen yet, so the code may be read and not reused.
+7. **Keep the public repository honest.** Everything was merged into `main` and published on
+   2026-12-06, at Sina's request, under the MIT licence; the status document is the place a reader
+   checks a claim against.
