@@ -3,9 +3,8 @@
 Last updated 2026-12-06, after the two gaps the first real trial exposed were closed. M0 to M7 are
 on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
 two gaps was built on branch `gaps-network-and-version`, cut from `main` at `bca3179`, committed there
-at Sina's request (`4e68d19`) and merged into `main` by fast-forward the same day, also at his
-request. It is not pushed: the published repository does not have it yet. Rows below that name the
-branch were measured there, on the same code `main` now holds.
+at Sina's request (`4e68d19`), merged into `main` by fast-forward the same day and published, each
+at his request. Rows below that name the branch were measured there, on the same code `main` now holds.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a

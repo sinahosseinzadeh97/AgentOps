@@ -3,7 +3,7 @@
 AgentEval Studio, written 2026-12-06 on branch `m7-pilot-and-report`, from the repository as it is.
 Brought up to date the same day on branch `gaps-network-and-version`, after the two gaps the first
 real trial exposed were closed; the rows that name that branch were measured there. The branch was
-then merged into `main` by fast-forward, so `main` holds the same code. It is not pushed yet.
+then merged into `main` by fast-forward and published, so `main` holds the same code.
 Every number here was produced by a command in this repository or is quoted from a document that says
 which command produced it. Nothing here presents a result of a reference or simulated agent as evidence
 about a real one.
