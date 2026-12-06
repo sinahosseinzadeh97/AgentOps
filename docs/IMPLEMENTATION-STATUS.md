@@ -2,8 +2,9 @@
 
 Last updated 2026-12-06, after the two gaps the first real trial exposed were closed. M0 to M7 are
 on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
-two gaps is on branch `gaps-network-and-version`, cut from `main` at `bca3179`: not committed, not
-merged, not pushed. Rows below that name the branch were measured there.
+two gaps is on branch `gaps-network-and-version`, cut from `main` at `bca3179`: committed on that
+branch at Sina's request (`4e68d19`), not merged into `main`, not pushed. Rows below that name the
+branch were measured there.
 
 **Status words.** *Implemented*: the code exists. *Tested*: an automated check
 ran in this repository and passed. *Externally verified*: confirmed against a
