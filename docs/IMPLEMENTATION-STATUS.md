@@ -2,7 +2,7 @@
 
 Last updated 2026-12-09, after toolchains were added to the task builder (ADR 0019) on branch
 `claude/objective-saha-f94820`, cut from `main` at `7c6acfc`, committed there and merged into `main` by
-fast-forward, each at Sina's request; **not pushed**. On 2026-12-09 the unittest runner took the hidden
+fast-forward (`283ad97`, `0fc1ee8`) and published (`7c6acfc..0fc1ee8`), each at Sina's request. On 2026-12-09 the unittest runner took the hidden
 tests' stricter rule, which changed the 11 demo tasks' commands and digests. M0 to M7 are
 on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
 two gaps was built on branch `gaps-network-and-version`, cut from `main` at `bca3179`, committed there
