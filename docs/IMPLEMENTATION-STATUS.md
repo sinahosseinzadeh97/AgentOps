@@ -1,8 +1,9 @@
 # Implementation status
 
-Last updated 2026-12-06, after toolchains were added to the task builder (ADR 0019) on branch
-`claude/objective-saha-f94820`, cut from `main` at `7c6acfc` and committed there at Sina's request;
-**not merged into `main`, not pushed**. M0 to M7 are
+Last updated 2026-12-09, after toolchains were added to the task builder (ADR 0019) on branch
+`claude/objective-saha-f94820`, cut from `main` at `7c6acfc`, committed there and merged into `main` by
+fast-forward, each at Sina's request; **not pushed**. On 2026-12-09 the unittest runner took the hidden
+tests' stricter rule, which changed the 11 demo tasks' commands and digests. M0 to M7 are
 on `main`, published at `github.com/sinahosseinzadeh97/AgentOps` at Sina's request. The closing of the
 two gaps was built on branch `gaps-network-and-version`, cut from `main` at `bca3179`, committed there
 at Sina's request (`4e68d19`), merged into `main` by fast-forward the same day and published, each
@@ -17,6 +18,11 @@ reason. *Planned*: not started.
 
 | Command | Result on 2026-12-05, unless the row gives another date |
 |---|---|
+| `make test`, 2026-12-09, after the unittest runner's stricter rule | 946 passed, 19 deselected, in 265 s (the 943 before, 3 new for the unittest runner) |
+| The container tests, same day: first attempt on a freshly started Docker Desktop | 12 of 19 failed, every one at its last assertion, the check for leftovers; every grading assertion before it passed. Image tags the first trials left (and older leftovers of earlier test runs) tripped each later check. The pilot test on unchanged `main` (`7c6acfc`): 1 passed. Leftovers removed by exact name |
+| The container tests in two batches, same day, rerun | 19 passed: 8 in 410 s and 11 in 287 s; no container or image of this project left |
+| `uv run aes tasks validate demo --all`, same day, recorded in the test database | 11 checks ok; 87 of 87 controls as expected, with the stricter runner at the tasks' new digests |
+| `uv run aes tasks build demo --all --check-reproducible`, same day | 11 tasks built twice, identical; each task's `tests/params.json` changed in its two commands, nothing else |
 | `make test`, 2026-12-06, branch `claude/objective-saha-f94820` (toolchains) | 943 passed, 19 deselected, in 185 s (the 908 before, 35 new in `tests/test_toolchains.py`) |
 | The container tests in two batches, same day and branch (one pytest at a time, Harbor from the main checkout's `.tools/`) | 19 passed: 8 in 453 s (`test_e2e.py`, `test_e2e_evidence.py`, `test_e2e_matrix.py`) and 11 in 294 s (`test_e2e_optimization.py`, `test_e2e_judges.py`, `test_e2e_pilot.py`, the container test of `test_validation.py`, and the 5 new in `test_e2e_pytest_toolchain.py`) |
 | `uv run aes tasks build demo --all --check-reproducible`, same day and branch | 11 tasks built twice, identical content; rebuilt in place, `git status` shows `demo/` unchanged |
@@ -96,7 +102,7 @@ about a real agent.
 | Disk limit per trial | Blocked | Harbor's Docker runtime does not enforce `storage_mb` (from reading its source; not tested here) |
 | Codex adapter | Externally verified, one trial | 2026-12-06, on a ChatGPT sign-in (ADR 0016), with Sina's go: `pilot-stage-a-1`, Codex CLI 0.174.0, `gpt-6.2-sol`, under `harbor-policy`, graded (not solved). Not verified: an API key, more than one trial. The registry row stays `unverified` because a configuration never changes; it shows one graded trial |
 | Claude Code adapter | Planned, unverified | as above; no Anthropic API key on this machine |
-| Toolchains: a spec names how its repository is installed and tested; `python-unittest` is the default and builds the demo tasks as before | Tested, branch `claude/objective-saha-f94820`, not merged | `tests/test_toolchains.py`; the 11 committed demo tasks still equal a fresh build (ADR 0019) |
+| Toolchains: a spec names how its repository is installed and tested; `python-unittest` is the default; since 2026-12-09 both runners require every hidden test to pass, so a skip from the code under test does not count | Tested, merged into `main` | `tests/test_toolchains.py` (each runner on this machine), the 11 committed demo tasks equal a fresh build, and `aes tasks validate demo` (ADR 0019) |
 | Building tasks from Python repositories tested with pytest, with pinned dependencies (`python-pytest`) | Tested, same branch | `tests/test_toolchains.py` (the runner on this machine's pytest 9.2), `tests/test_e2e_pytest_toolchain.py` (pytest 8.3.5 in containers): the two `fixtures/pytest/` tasks pass upstream's check and every control, including a `conftest.py` and a `pytest.ini` that would force a pass, `os._exit(0)` on import and `pytest.exit(returncode=0)` mid-run; the leak guard; the dependencies offline; 10 Harbor trials. In-process grading stays forgeable, as in ADR 0003 |
 | Building tasks from repositories in other languages (Jest or Vitest, Go) | Not built | each is a further toolchain record and runner (ADR 0019); a generic exit-status mode is described there and left to Sina |
 | Starting a validation from the page | Not built | validation needs Docker and runs from the command line (ADR 0006) |

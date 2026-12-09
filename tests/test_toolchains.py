@@ -309,6 +309,52 @@ def test_a_conftest_that_rewrites_reports_fools_the_runner_so_every_conftest_is_
     assert "**/conftest.py" in PYTHON_PYTEST.restore
 
 
+def _run_unittest(workspace: Path, files: dict[str, str], args: str) -> subprocess.CompletedProcess[str]:
+    """The unittest runner as the task runs it, with /app pointed at `workspace`."""
+    _write(workspace, files)
+    program = shlex.split(PYTHON_UNITTEST.program)
+    assert program[:5] == ["/usr/local/bin/python3", "-I", "-S", "-B", "-c"]
+    runner = program[5].replace('"/app"', json.dumps(str(workspace)))
+    return subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", runner, TOKEN, *shlex.split(args.replace("/app", str(workspace)))],
+        cwd=workspace, capture_output=True, text=True, timeout=120, check=False,
+    )  # fmt: skip
+
+
+UNITTEST_SUITE = PYTHON_UNITTEST.suite_args
+UNITTEST_HIDDEN = PYTHON_UNITTEST.hidden_args.format(pattern="test_a.py", files="")
+UNITTEST_TEST = "import unittest\n\nimport pkg\n\nclass T(unittest.TestCase):\n    def test_one(self):\n" \
+                "        self.assertEqual(pkg.answer(), 42)\n"  # fmt: skip
+
+
+@pytest.mark.parametrize("kind", ["skip", "expected-failure"])
+def test_a_unittest_hidden_test_the_code_under_test_skips_does_not_pass(tmp_path: Path, kind: str) -> None:
+    """A hidden test counts only when it passed: one line in the code under test (SkipTest) used to turn a
+    failing hidden test into a skip, and an expected failure counted as success too."""
+    body = "raise unittest.SkipTest('not today')" if kind == "skip" else "return 41"
+    test = (
+        UNITTEST_TEST
+        if kind == "skip"
+        else UNITTEST_TEST.replace("    def test_one", "    @unittest.expectedFailure\n    def test_one")
+    )
+    files = {"pkg/__init__.py": f"import unittest\n\ndef answer():\n    {body}\n", "tests/__init__.py": "",
+             "tests/test_a.py": test}  # fmt: skip
+    assert not _passed(_run_unittest(tmp_path, files, UNITTEST_HIDDEN))
+
+
+def test_the_unittest_runner_passes_a_hidden_test_that_passes_and_lets_the_suite_skip(tmp_path: Path) -> None:
+    files = {
+        "pkg/__init__.py": "def answer():\n    return 42\n",
+        "tests/__init__.py": "",
+        "tests/test_a.py": UNITTEST_TEST,
+        "tests/test_b.py": "import unittest\n\nclass S(unittest.TestCase):\n    @unittest.skip('elsewhere')\n"
+                           "    def test_later(self):\n        pass\n",
+    }  # fmt: skip
+    done = _run_unittest(tmp_path, files, UNITTEST_HIDDEN)
+    assert _passed(done), done.stdout + done.stderr
+    assert _passed(_run_unittest(tmp_path, {}, UNITTEST_SUITE))  # the repository's own skips stay allowed
+
+
 def test_a_plugin_declared_in_the_workspace_is_never_loaded(tmp_path: Path) -> None:
     """The workspace joins the import path only after pytest has loaded its plugins, so an entry point the
     agent writes there is never read. Joined before pytest starts, the same files fool the runner."""

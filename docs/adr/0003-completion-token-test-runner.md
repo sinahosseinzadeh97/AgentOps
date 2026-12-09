@@ -1,7 +1,9 @@
 # ADR 0003: A pass needs a completion token, not just exit status 0
 
 Date: 2026-12-03. Status: accepted. ADR 0006 changed where the token comes from: it is
-derived from the hidden tests and the reference fix instead of being random.
+derived from the hidden tests and the reference fix instead of being random. ADR 0019 made the
+hidden tests' rule literal: every test must have passed, so a skip raised by the code under test,
+or an expected failure, is not a pass; the suite still only needs no test to fail.
 
 ## Context
 

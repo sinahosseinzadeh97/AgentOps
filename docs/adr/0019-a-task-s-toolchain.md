@@ -1,8 +1,8 @@
 # ADR 0019: A task's toolchain decides how its repository is installed and tested
 
-Date: 2026-12-06. Status: proposed (committed on branch `claude/objective-saha-f94820`, not merged). It widens
-ADR 0006, whose builder could only make tasks for Python repositories tested with `unittest`
-and no dependencies, and carries ADR 0003's completion token over to pytest.
+Date: 2026-12-06, amended 2026-12-09. Status: accepted (merged into `main` at Sina's request). It
+widens ADR 0006, whose builder could only make tasks for Python repositories tested with
+`unittest` and no dependencies, and carries ADR 0003's completion token over to pytest.
 
 ## Context
 
@@ -24,8 +24,12 @@ container's resources, and the rule for a hidden test's file name.
    suite's criterion, the files to put back before tests run, and CPUs and memory. Two records,
    no plugin system: the next language is a third record and a runner.
 
-2. **`python-unittest` builds exactly what it built before.** The 11 demo tasks rebuild to the
-   same content, checked by the existing test that compares them with a fresh build.
+2. **`python-unittest` builds what it built before, except for one rule.** The 11 demo tasks
+   rebuilt to the same content when the toolchains were added. On 2026-12-09, at Sina's request,
+   the unittest runner took the hidden tests' rule of decision 4: a hidden test counts only when it
+   passed, so a `unittest.SkipTest` raised by the code under test, or an expected failure, no
+   longer passes. That changed one line pair in each demo task's `tests/params.json` (the two
+   commands; the tokens are unchanged), and so each task's digest.
 
 3. **`python-pytest` installs the start commit's `requirements.txt` while the image is built,**
    because the agent's phase has no network to install anything later. The step comes after the
@@ -68,10 +72,10 @@ container's resources, and the rule for a hidden test's file name.
   dependency, `semver`) has two such tasks whose controls include the attacks above, a skip of
   the hidden tests from the code under test, `os._exit(0)` on import and
   `pytest.exit(returncode=0)` mid-run.
-- **`python-unittest` keeps a hole this work found.** Code under test that raises
-  `unittest.SkipTest` turns a failing hidden test into a skipped one, and the unittest runner
-  counts skipped as successful. Closing it changes the runner's text, and so every demo task's
-  bytes and digest, which this change was not to do. It is a follow-up for Sina to decide.
+- **The new demo digests need new evidence.** A dataset already frozen keeps its stored task
+  versions, the old runner included: it is not changed and still runs as it was frozen. To use
+  the stricter runner, the rebuilt tasks go into a new dataset version, which the database lets
+  freeze only after `aes tasks validate` has passed them at their new digests.
 - A suite test the code under test skips still counts as not failed, in both toolchains.
 - **The limit of ADR 0003 stands, unchanged.** The code under test runs in the same process as
   the runner, so code written to defeat this design can read the token from the process command

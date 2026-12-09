@@ -86,10 +86,13 @@ TEST_COMMAND = (
     'HOME=/tmp LANG=C.UTF-8 {program} {token} {args})"; status=$?; printf \'%s\\n\' "$out"; '
     '[ "$status" -eq 0 ] && [ "$(printf \'%s\\n\' "$out" | tail -n 1)" = "RAN-TO-COMPLETION {token}" ]'
 )
+# After the token comes the rule, as for pytest below: `every-test-passes` for the hidden tests (a skip
+# raised by the code under test, or an expected failure, is not a pass) or `no-test-fails` for the suite.
 _UNITTEST_RUNNER = (
-    "import sys, unittest; token = sys.argv.pop(1); sys.path.append(\"/app\"); "
+    "import sys, unittest; token = sys.argv.pop(1); "
+    "every = {\"every-test-passes\": True, \"no-test-fails\": False}[sys.argv.pop(1)]; sys.path.append(\"/app\"); "
     "result = unittest.main(module=None, exit=False).result; "
-    "ok = result.wasSuccessful() and result.testsRun > 0; "
+    "ok = result.wasSuccessful() and result.testsRun > 0 and not (every and (result.skipped or result.expectedFailures)); "
     "print(\"RAN-TO-COMPLETION \" + token) if ok else None; sys.exit(0 if ok else 1)"
 )  # fmt: skip
 # pytest's exit status is not enough: code under test that calls pytest.exit(returncode=0) while a test
@@ -149,8 +152,8 @@ PYTHON_UNITTEST = Toolchain(
     hidden_suffix=".py",
     first_command="python3 -m unittest discover -s tests -t .",
     program="/usr/local/bin/python3 -I -S -B -c '" + _UNITTEST_RUNNER + "'",
-    suite_args="discover -s tests -t /app",
-    hidden_args="discover -s tests -t /app -p {pattern}",
+    suite_args="no-test-fails discover -s tests -t /app",
+    hidden_args="every-test-passes discover -s tests -t /app -p {pattern}",
     suite_criterion="The repository's own unittest suite passes against the start commit's test files.",
     restore=(),
     cpus=1,
